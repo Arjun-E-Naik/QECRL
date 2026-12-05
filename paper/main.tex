@@ -1,0 +1,548 @@
+\documentclass[12pt]{iopjournal}
+
+\usepackage{amsmath,amssymb,amsthm,bm}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{xcolor}
+\usepackage{cite}
+\usepackage{placeins}
+
+\newtheorem{proposition}{Proposition}
+
+\fancyhead[L]{{\small \sf IOP Publishing}\hspace{4mm}{\it Quantum Sci. Technol.} (Preprint)}
+\fancyhead[R]{A.\ E.\ Naik and J.\ Temburne}
+
+\begin{document}
+
+\articletype{Paper}
+
+\title{Adaptive Space-Time Detector-Error-Model Reweighting for Non-Stationary Surface Code Decoding}
+
+\author{Arjun E Naik$^{1,*}$ and Jitendra Temburne$^{1}$}
+
+\affil{$^1$Department of Computer Science and Engineering, Indian Institute of Information Technology, Nagpur, Maharashtra 441108, India}
+\affil{$^*$Author to whom any correspondence should be addressed.}
+
+\email{bt24csd005@iiitn.ac.in and jvt.iiitngp@gmail.com}
+
+\keywords{quantum error correction, rotated surface code, minimum-weight perfect matching, non-stationary noise, sparse non-negative deconvolution, contextual bandits, superconducting qubits}
+
+\begin{abstract}
+Real-time quantum error correction on superconducting processors requires classical decoders to satisfy sub-microsecond round budgets while adapting to non-stationary physical noise. Standard minimum-weight perfect matching (MWPM) decoders rely on static detector error model (DEM) graphs calibrated prior to execution, causing multi-fold logical error rate (LER) inflation under two-level system (TLS) switching, thermal drift, and localized crosstalk. Here we present \textbf{RL-MWPM}, a two-timescale space-time adaptive decoding framework in which an inner C++ matching engine runs uninterrupted at $0.118\text{--}0.567\ \mu\mathrm{s}/\text{round}$ across rotated surface code distances $d \in \{3, 5, 7, 9\}$, while an asynchronous outer controller updates graph weights over compact $W = 250$-shot telemetry windows without runtime logical labels. Combining a two-sided cumulative-sum (CUSUM) change-point filter, scale-invariant $\ell_1$/Elastic-Net parity-linearized deconvolution over a joint space-time dictionary, continuous \textsc{Stim} sensitivity projection, two-sided deviation estimation, and a $O(N_q)$-scaling local-receptive-field quadratic contextual bandit (\texttt{LocalQuad}), the controller limits outer-loop runtime to $0.80\text{--}10.79\ \mathrm{ms}$ across $d=3\text{--}9$ with $0.0023\ \mathrm{MB}$ bandit state. Across $30$-seed strict-causal ($t-1 \to t$) TLS benchmarks with per-distance tuned baselines, RL-MWPM significantly outperforms Static-MWPM across $d \in \{3, 5, 7\}$ (Holm-adjusted $p_{\mathrm{Holm}} \le 2.07\times 10^{-4}$; LER $0.01373$, $0.00271$, and $0.00040$ vs.\ $0.01642$, $0.00381$, and $0.00059$), improves upon tuned DGR at $d=3$ ($0.01607$, $p_{\mathrm{raw}} = 0.0385$, $p_{\mathrm{Holm}} = 0.1155$), and ties it statistically across distances while identifying the $d=9$ finite-window ($|V|=720, W=250$) scaling boundary. Paired ablations demonstrate that regularized space-time estimation drives LER gains while \texttt{LocalQuad} (and a second-order covariance-aware extension) preserves prior optimality cleanly, ancilla-readout LER improves from $0.00143$ to $0.00132\text{--}0.00133$, and $90{,}000$ IBM Heron 1D repetition-code shots verify causal streaming stability with paired McNemar power bounds.
+\end{abstract}
+
+% =========================================================================
+\section{Introduction}
+\label{sec:introduction}
+% =========================================================================
+
+Fault-tolerant quantum computation relies on quantum error correction (QEC) to suppress physical decoherence and gate infidelity below logical break-even~\cite{dennis2002topological,fowler2012surface}. Among candidate two-dimensional topological codes, the rotated surface code is widely adopted on planar superconducting architectures owing to nearest-neighbor connectivity and a high circuit-level threshold ($\approx 1\%$)~\cite{acharya2023suppressing,google2024quantum}. A distance-$d$ rotated surface code patch comprises $N_q = 2d^2 - 1$ physical qubits ($d^2$ data qubits and $d^2 - 1$ stabilizer ancillas) measured over repeated extraction cycles with round durations $T_{\mathrm{round}} \approx 200\text{--}1000\ \text{ns}$~\cite{google2024quantum}.
+
+To preserve logical memory in real time, a classical decoder must process consecutive stabilizer parity differences---detection events on a Detector Error Model (DEM) graph $G = (V, E)$~\cite{gidney2021stim}---faster than syndromes arrive. Minimum-weight perfect matching (MWPM), accelerated via sparse-blossom algorithms~\cite{edmonds1965paths,kolmogorov2009blossom,higgott2023pymatching,higgott2025sparse}, pairs syndrome defects along paths minimizing total log-likelihood weight:
+\begin{equation}
+    w_e = \ln\left(\frac{1 - p_e}{p_e}\right),
+    \label{eq:llr_nominal}
+\end{equation}
+where $p_e$ is the effective Pauli error probability on graph edge $e \in E$.
+
+Standard deployments initialize $w_e$ from commissioning calibration at $t=0$ and hold graph weights fixed. Superconducting transmon processors, however, exhibit pronounced temporal and spatial non-stationarity~\cite{klimov2018fluctuations,burnett2019decoherence,mcrae2020reproducible}. Microscopic two-level system (TLS) defects stochastically couple into qubit transitions~\cite{muller2019towards}, driving abrupt telegraph jumps in local relaxation and error rates (e.g., $p_0 = 0.001 \to p_{\mathrm{high}} = 0.040$). Thermal and flux drift, quasiparticle bursts, and localized two-qubit gate crosstalk further induce time-dependent fault clusters~\cite{vepsalainen2020impact,wilen2021correlated,kam2024nonmarkovian,sundelin2026burst}. When a qubit degrades while its DEM weight remains pinned to nominal calibration ($w_e \approx 6.91$ at $p_0 = 0.001$), shortest-path matching penalizes edges traversing the true fault and routes correction chains through healthy neighbors, inducing avoidable logical errors. Figure~\ref{fig:static_vs_oracle} illustrates this degradation under TLS switching: relative to an instantaneous DEM oracle, static MWPM suffers peak window-level LER spikes of $5.00\times$ at $d=3$ and $9.00\times$ at $d=5$.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.86\textwidth]{figures/figure1_static_vs_oracle.png}
+    \caption{Impact of non-stationary TLS defect switching on static MWPM decoders for rotated surface codes. (a) Physical qubit mean ($\bar{p}_q$) and peak defect ($p_{\max}$) error-rate trajectories over $50$ consecutive windows ($W=250$ shots/window, $p_0 = 0.001$, $p_{\mathrm{high}} = 0.040$). (b) Window-by-window LER at $d=3$ comparing static calibration (mean $0.01436$) against an instantaneous DEM oracle (mean $0.01102$; peak ratio $5.00\times$). (c) Corresponding trajectory at $d=5$, where static mean LER rises to $0.00166$ vs.\ $0.00056$ for the oracle (peak ratio $9.00\times$).}
+    \label{fig:static_vs_oracle}
+\end{figure}
+
+Online adaptive decoding under realistic control-system constraints must simultaneously satisfy three requirements:
+\begin{enumerate}
+    \item \textit{Strict inner-loop latency:} Per-round matching latency must stay well below $T_{\mathrm{round}}$ ($< 1.0\ \mu\mathrm{s}/\text{round}$) to prevent exponential syndrome backlog~\cite{paler2023pipelined,caune2024real}.
+    \item \textit{Finite-sample stability:} Tracking millisecond-to-second TLS transitions requires parameter updates from compact batches ($W \approx 250$ shots), where binomial sampling variance $\sigma \approx \sqrt{r(1-r)/W}$ is comparable to baseline firing excess.
+    \item \textit{Label-free causal operation:} Because logical observables cannot be measured mid-circuit without destroying encoded quantum information, outer updates at window $t$ may use only historical syndrome batches $\mathbf{S}_1, \dots, \mathbf{S}_{t-1}$ with zero logical labels.
+\end{enumerate}
+
+Recent adaptive methods address complementary parts of this problem. Offline DEM tomography and syndrome-derived Pauli noise learning~\cite{blumekohout2025dem,takou2025estimating,takou2026logical} reconstruct accurate baseline priors---and Takou \textit{et al.}~\cite{takou2026logical} recently demonstrated on Google Willow surface-code data that syndrome-estimated DEMs serve as competitive priors alongside RL-optimized decoders---but typically require larger batch horizons. Bhardwaj \textit{et al.}~\cite{bhardwaj2026adaptive} developed an analytical sliding-window spectral framework for tracking multi-frequency Pauli noise drift directly from syndromes with optimal cutoff window sizes. Monolithic neural and calibration-conditioned FiLM decoders~\cite{bausch2024learning,peled2026neural,stein2026calibration,cicero2026submicrosecond} learn rich correlations offline, and Yang \textit{et al.}~\cite{yang2026realtime} achieved $550\ \mathrm{ns}$ closed-loop $d=3$ surface-code feedback via an FPGA neural decoder ($124\ \mathrm{ns}$ inference), highlighting the distinction between fast software matching and full-system hardware integration. Analytical correlation inversion~\cite{spitz2018adaptive} estimates edge weights from pairwise covariances, yet diverges for $W \le 1000$. Multi-pass per-shot decoders (\textsc{recMWPM}~\cite{demartiiolius2023correlated}, \textsc{IRMWPM}~\cite{tian2025iterative}) exceed cycle deadlines ($3.03\text{--}34.38\ \mu\mathrm{s}/\text{round}$). Finally, Decoding Graph Re-weighting (DGR)~\cite{wang2023dgr} tracks empirical matched-edge frequencies via exponential moving averages; while strong at $d \ge 5$, small-code ($d=3$) matching mistakes feed back into edge estimates.
+
+In this work, we formulate and systematically benchmark a \textbf{finite-sample, syndrome-driven, space-time adaptive DEM reweighting framework} coupled with a scalable local-receptive-field contextual bandit (\textbf{RL-MWPM}), evaluated against per-distance tuned classical baselines across $d \in \{3, 5, 7, 9\}$:
+\begin{enumerate}
+    \item \textit{Decoupled sub-microsecond inner decoding:} C++ \textsc{PyMatching} executes at $0.118\text{--}0.333\ \mu\mathrm{s}/\text{round}$ for $d \in \{3, 5, 7\}$ and $0.567\ \mu\mathrm{s}/\text{round}$ for $d=9$, isolated from asynchronous outer estimation.
+    \item \textit{Regularized space-time deconvolution with formal identifiability:} By linearizing parities via $\phi(r) = -\frac{1}{2}\ln(1-2r)$ and solving scale-invariant $\ell_1$/Elastic-Net NNLS over a joint data+ancilla dictionary $\mathbf{D}_{\mathrm{ST}}$, we establish positive Non-Negative Cone Restricted Singular Values ($\sigma_{\min,+} \ge 0.0091\text{--}0.0224$) despite high coherence ($\mu \in [0.935, 0.970]$), derive exact $O(|c_{uv}|)$ correlated-noise discrepancy bounds, and lower ancilla-readout drift LER from $0.00143$ to $0.00132\text{--}0.00133$.
+    \item \textit{Two-sided CUSUM and signed deviation estimation:} Cumulative change-point tracking reduces $d=3$ LER relative to innovation-gated EMA, while two-sided estimation reduces physical $\hat{p}_q$ RMSE $3.07\times$ under cooling/heating drift.
+    \item \textit{Scalable $O(N_q)$ \texttt{LocalQuad} controller and honest ablation:} Pooling a $10$-feature local neighborhood across three structural role groups eliminates $O(N_q d_{\mathrm{ctx}}^2)$ memory/latency growth ($0.80\text{--}10.79\ \mathrm{ms}$ outer loop across $d=3\text{--}9$ with $0.0023\ \mathrm{MB}$ state). Paired evaluations of both first-order \texttt{LocalQuad} and a frozen second-order covariance-aware variant (\texttt{LocalQuad-Cov}) confirm that regularized space-time Bayesian estimation drives the primary accuracy gain while \texttt{LocalQuad} preserves prior optimality cleanly without degradation.
+    \item \textit{Explicit scaling limits and 1D hardware streaming power:} We evaluate $d=9$ ($5\times 10^6$ shots) to characterize both outer-loop cadence limits ($10.79\text{--}14.64\ \mathrm{ms}$) and fixed-$W=250$ $|V|/W$ estimator variance, and replay $90{,}000$ IBM Heron 1D repetition-code shots with exact $95\%$ Wilson intervals and paired McNemar power bounds.
+\end{enumerate}
+
+% =========================================================================
+\FloatBarrier
+\section{Problem Formulation and Finite-Window Bottleneck}
+\label{sec:problem}
+% =========================================================================
+
+Consider a rotated surface code circuit executed over consecutive tumbling windows $t = 1, 2, \dots, T$, each containing $W$ measurement shots. Let $\mathbf{p}(t) \in [p_{\min}, p_{\max}]^{N_q}$ denote the unobserved physical qubit error-rate vector during window $t$, evolving around a commissioning baseline $\mathbf{p}_0$. Each shot produces a binary detector syndrome $\mathbf{s}_k \in \{0, 1\}^{|V|}$ and, during offline evaluation only, logical observable flips $\mathbf{y}_k \in \{0, 1\}^{n_L}$. Under strict causal deployment, the decoder uses weights $\mathbf{w}(t)$ computed solely from windows $1 \dots t-1$ (starting at $\mathbf{w}(1) = \mathbf{w}_{\mathrm{nom}}$) to decode window $t$.
+
+We quantify adaptive recovery relative to static calibration ($\mathrm{LER}_{\mathrm{Static}}$) and a clairvoyant instantaneous DEM oracle ($\mathrm{LER}_{\mathrm{Oracle}}$) via:
+\begin{equation}
+    \eta_{\mathrm{adapt}} = \frac{\mathrm{LER}_{\mathrm{Static}} - \mathrm{LER}_{\mathrm{Decoder}}}{\mathrm{LER}_{\mathrm{Static}} - \mathrm{LER}_{\mathrm{Oracle}}} \times 100\%,
+    \label{eq:eta_adapt}
+\end{equation}
+where $\eta_{\mathrm{adapt}} = 0\%$ matches unadapted calibration, $\eta_{\mathrm{adapt}} < 0\%$ indicates misadaptation, and $\eta_{\mathrm{adapt}} = 100\%$ achieves oracle weight tracking.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.84\textwidth]{figures/spitz_breakdown_analysis.png}
+    \caption{Finite-sample stability across sliding telemetry window sizes $W \in \{50, 100, 250, 500, 1000\}$ at $d=3$ ($5$ seeds, $40$ windows/seed). Analytical covariance inversion (\textsc{Spitz-Corr-MWPM}) inflates LER ($0.0330\text{--}0.0394$) across all tested $W$ relative to static MWPM ($0.01247\text{--}0.01306$), whereas deconvolution-based adaptive DEM-MWPM stabilizes below static calibration by $W = 250$ and approaches the oracle at $W = 1000$.}
+    \label{fig:spitz_breakdown}
+\end{figure}
+
+Figure~\ref{fig:spitz_breakdown} illustrates why direct pairwise covariance inversion (\textsc{Spitz-Corr})~\cite{spitz2018adaptive} fails on compact windows: when rare detector firing probabilities ($\langle s_u \rangle \approx 0.01\text{--}0.04$) are inverted over $W \le 1000$ shots, finite-sample variance produces frequent negative or near-zero denominators, inflating $d=3$ LER to $0.0338\text{--}0.0394$. Naive detector-rate EMA heuristics also degrade small-code accuracy when excesses are smeared symmetrically across adjacent stabilizer edges. Spatial deconvolution stabilizes rapidly by $W=250$, which we adopt as our default telemetry window for $d \le 7$.
+
+% =========================================================================
+\FloatBarrier
+\section{Space-Time Adaptive Architecture and Mathematical Analysis}
+\label{sec:architecture}
+% =========================================================================
+
+\subsection{Two-Sided Cumulative-Sum (CUSUM) Change-Point Filtering}
+\label{sec:temporal_filter}
+
+Given empirical detector firing rates $\bar{\mathbf{r}}_t = \frac{1}{W} \sum_{k=1}^{W} \mathbf{s}_k$ and nominal rates $\mathbf{r}_0$ sampled directly from the calibrated nominal circuit, we normalize per-detector innovations by their local binomial standard error:
+\begin{equation}
+    \sigma_{t,i} = \max\!\left(\sqrt{\frac{\max(\tilde{r}_{t-1,i}(1 - \tilde{r}_{t-1,i}), 10^{-4})}{W}}, \; 0.006\right), \qquad
+    z_{t,i} = \frac{\bar{r}_{t,i} - \tilde{r}_{t-1,i}}{\sigma_{t,i}}.
+    \label{eq:z_jump}
+\end{equation}
+Whereas single-step threshold tests ($z_{\mathrm{jump}} = \max_i |z_{t,i}| > 2.8$) constitute an \textit{innovation-gated EMA} sensitive to isolated shot-noise spikes, our controller implements an explicit two-sided CUSUM accumulator per detector ($k_c = 0.8$, $h_c = 4.5$):
+\begin{equation}
+    S_{t,i}^{+} = \max(0, \, S_{t-1,i}^{+} + z_{t,i} - k_c), \qquad
+    S_{t,i}^{-} = \max(0, \, S_{t-1,i}^{-} - z_{t,i} - k_c),
+    \label{eq:cusum_stat}
+\end{equation}
+with Page-Hinkley decay ($S^{\pm} \leftarrow 0.25\,S^{\pm}$) upon crossing $\max_i \max(S_{t,i}^+, S_{t,i}^-) > h_c$ or $|z_{t,i}| > 3.2$ (fast acquisition $\gamma = 0.80$), immediate reset to $\mathbf{r}_0$ on defect turn-off, and steady-plateau smoothing ($\gamma = 0.28$) otherwise. Section~\ref{sec:ablation} isolates the empirical benefit of genuine CUSUM over innovation-gated EMA.
+
+\subsection{Regularized Space-Time Deconvolution, Correlated Mismatch, and Conic Identifiability}
+\label{sec:nnls}
+
+Surface code stabilizers check parities of overlapping data qubits and ancilla measurements. Let $\mathbf{r}_{\mathrm{cal}, q}$ denote the detector firing vector when physical qubit $q \in \{1, \dots, N_q\}$ (either data \textit{or} ancilla) is elevated from its commissioning baseline $p_{0,q}$ to $p_{\mathrm{cal}} = 0.040$ ($2{,}500$ pre-run \textsc{Stim} shots). Across data-qubit differential columns $\mathbf{d}_q = \max(\mathbf{0}, \mathbf{r}_{\mathrm{cal}, q} - \mathbf{r}_0)$, the rotated lattice exhibits high normalized Gram coherence:
+\begin{equation}
+    \mu = \max_{q \ne q'} \frac{|\langle \mathbf{d}_q, \mathbf{d}_{q'} \rangle|}{\|\mathbf{d}_q\|_2 \|\mathbf{d}_{q'}\|_2} =
+    \begin{cases}
+        0.9695 & (d=3), \\
+        0.9556 & (d=5), \\
+        0.9348 & (d=7).
+    \end{cases}
+\end{equation}
+Assuming independent parity flips ($r_{\mathrm{tot}} = \frac{1}{2}[1 - \prod_k (1 - 2p_{i,k})]$), we apply the parity-linearizing map $\phi(r) = -\frac{1}{2}\ln(\mathrm{clip}(1 - 2r, 10^{-4}, 1.0))$ and form the \textbf{joint space-time dictionary} $\mathbf{D}_{\mathrm{ST}} \in \mathbb{R}_{\ge 0}^{|V| \times N_q}$ with columns $[\mathbf{D}_{\mathrm{ST}}]_{:,q} = \max(\mathbf{0}, \phi(\mathbf{r}_0 + \mathbf{d}_q) - \phi(\mathbf{r}_0))$ retaining both spatial data columns and consecutive-round ancilla measurement/reset columns.
+
+To address correlated two-qubit gate faults explicitly, we establish the exact order of approximation incurred by $\phi(r)$:
+\begin{proposition}[First-Order Correlated-Parity Discrepancy]
+\label{prop:corr}
+Consider two adjacent error mechanisms with marginal detector-flip probabilities $p_u, p_v < 1/2$ and excess pairwise joint fault probability $c_{uv}$ induced by a two-qubit depolarizing channel (\texttt{DEPOLARIZE2}). Relative to the independent parity-combination rate $r_{\mathrm{ind}} = p_u + p_v - 2p_u p_v$, the correlated detection rate satisfies $r_{\mathrm{corr}} = r_{\mathrm{ind}} - 2c_{uv}$. For $|c_{uv}| \ll \frac{1}{2}(1 - 2r_{\mathrm{ind}})$, Taylor expansion of $\phi(r) = -\frac{1}{2}\ln(1 - 2r)$ around $r_{\mathrm{ind}}$ gives
+\begin{equation}
+    \phi(r_{\mathrm{corr}}) - \phi(r_{\mathrm{ind}}) = \frac{-2c_{uv}}{1 - 2r_{\mathrm{ind}}} + O(c_{uv}^2),
+    \label{eq:prop_corr}
+\end{equation}
+yielding a first-order $O(|c_{uv}|)$ bias rather than a second-order residual.
+\end{proposition}
+\begin{proof}
+Expanding $-\frac{1}{2}\ln\big((1-2r_{\mathrm{ind}}) + 4c_{uv}\big) = -\frac{1}{2}\ln(1-2r_{\mathrm{ind}}) - \frac{1}{2}\ln\!\left(1 + \frac{4c_{uv}}{1-2r_{\mathrm{ind}}}\right)$ via $\ln(1+\delta) = \delta + O(\delta^2)$ gives $\phi(r_{\mathrm{corr}}) - \phi(r_{\mathrm{ind}}) = -\frac{2c_{uv}}{1-2r_{\mathrm{ind}}} + O(c_{uv}^2)$.
+\end{proof}
+
+Crucially, non-negativity ($\boldsymbol{\alpha} \ge \mathbf{0}$) alone does not guarantee sparse recovery under arbitrary high coherence, because two strongly correlated non-negative columns can still trade weight in the presence of binomial noise. To solve sparse estimation scalably while characterizing identifiability on our actual dictionary $\mathbf{D}_{\mathrm{ST}}$, we employ scale-invariant Elastic-Net / $\ell_1$-NNLS via a single C-compiled NNLS call:
+\begin{equation}
+\begin{aligned}
+    \hat{\boldsymbol{\alpha}}_+ = \arg\min_{\boldsymbol{\alpha} \ge \mathbf{0}}\Big\{
+    &\left\| \mathbf{D}_{\mathrm{ST}} \boldsymbol{\alpha} - \max(\mathbf{0}, \phi(\tilde{\mathbf{r}}_t) - \phi(\mathbf{r}_0)) \right\|_2^2 \\
+    &+ \sum_{q=1}^{N_q} \lambda_1 \|[\mathbf{D}_{\mathrm{ST}}]_{:,q}\|_2 \, \alpha_q
+    + \sum_{q=1}^{N_q} \lambda_2 \|[\mathbf{D}_{\mathrm{ST}}]_{:,q}\|_2^2 \, \alpha_q^2 \Big\},
+\end{aligned}
+\label{eq:elastic_nnls}
+\end{equation}
+with $\lambda_1 = 0.018$ and $\lambda_2 = 0.006$ (or $\lambda_2 = 10^{-4}$ for $\ell_1$-NNLS, and iterative reweighting for non-negative sparse Bayesian learning, NN-SBL). We characterize exact cone identifiability via the following condition:
+\begin{proposition}[Conic Restricted Singular Value Condition on $\mathbf{D}_{\mathrm{ST}}$]
+\label{prop:rsv}
+Let $S \subset \{1, \dots, N_q\}$ be an active fault support ($|S|=k$), and define the Non-Negative Cone Restricted Singular Value margin
+\begin{equation}
+    \sigma_{\min,+}(\mathbf{D}_{\mathrm{ST}}, S) \triangleq \inf_{\substack{\mathbf{u}_S \ge \mathbf{0},\ \|\mathbf{u}_S\|_2 = 1 \\ \mathbf{v}_{S^c} \ge \mathbf{0}}} \|\mathbf{D}_{S}\mathbf{u}_S - \mathbf{D}_{S^c}\mathbf{v}_{S^c}\|_2.
+    \label{eq:conic_rsv}
+\end{equation}
+Whenever $\sigma_{\min,+}(\mathbf{D}_{\mathrm{ST}}, S) > 0$, no non-negative off-support combination $\mathbf{v}_{S^c} \ge \mathbf{0}$ can lie inside the fault cone $\mathbf{D}_S \mathbf{u}_S$, bounding recovery error $\|\hat{\boldsymbol{\alpha}}_S - \boldsymbol{\alpha}_S^*\|_2 \le 2\|\boldsymbol{\epsilon}\|_2 / \sigma_{\min,+}(\mathbf{D}_{\mathrm{ST}}, S)$ up to $\ell_1$/$\ell_2$ shrinkage. Numerically sampling $30$ $k$-sparse active sets on the exact \textsc{Stim} $\mathbf{D}_{\mathrm{ST}}$ dictionary confirms strictly positive worst-case margins despite $\mu \in [0.935, 0.970]$: $\sigma_{\min,+} \ge 0.0091$ ($d=3$, $k \le 4$), $\ge 0.0178$ ($d=5$, median $0.0463$ at $k=2$ and $0.0497$ at $k=4$ space-time), and $\ge 0.0224$ ($d=7$, median $0.0470$ at $k=2$ and $0.0568$ at $k=4$ space-time).
+\end{proposition}
+Notice that Proposition~\ref{prop:rsv} establishes identifiable recovery specifically for the empirically observed stabilizer cones of $\mathbf{D}_{\mathrm{ST}}$ rather than claiming positivity resolves arbitrary coherence unconditionally.
+
+\emph{Two-sided signed adaptation:} To support downward noise fluctuations ($p_q < p_{0,q}$) as well as upward jumps ($p_q > p_{0,q}$), when the standardized downward deficit $\max_i (r_{0,i} - \tilde{r}_{t,i}) / \sigma_{0,i}$ exceeds $2.0$ (preventing binomial shot-noise inflation), we symmetrically solve equation~\eqref{eq:elastic_nnls} against $\max(\mathbf{0}, \phi(\mathbf{r}_0) - \phi(\tilde{\mathbf{r}}_t))$ for $\hat{\boldsymbol{\alpha}}_-$ and update per-qubit error estimates across $[p_{\min}, p_{\max}] = [0.0002, 0.065]$:
+\begin{equation}
+    \hat{p}_q = \mathrm{clip}\!\big(p_{0,q} + (\hat{\alpha}_{+,q} - \hat{\alpha}_{-,q})(p_{\mathrm{cal}} - p_{0,q}), \; p_{\min}, \; p_{\max}\big).
+    \label{eq:two_sided_p}
+\end{equation}
+
+\subsection{Continuous Sensitivity Mapping and Multi-Fault Bound}
+\label{sec:sensitivity}
+
+We construct the continuous sensitivity matrix $\mathbf{\Pi}_{\mathrm{cont}} \in [0, 1]^{|E| \times N_q}$ once at initialization by probing \textsc{Stim}'s DEM compiler per qubit $q$ (both data and ancilla):
+\begin{equation}
+    \Pi_{e, q} = \frac{\max\big(0, \; w_{\mathrm{nom}, e} - w_{e}^{(q)}(p_{\mathrm{cal}})\big)}{\ln((1-p_{0,q})/p_{0,q}) - \ln((1-p_{\mathrm{cal}})/p_{\mathrm{cal}})} \cdot \mathbb{I}(\Delta w > 0.01).
+    \label{eq:pi_cont}
+\end{equation}
+Probing $d=5$ across $p \in [0.005, 0.050]$ yields continuous single-defect edge-weight $\mathrm{MAE} = 0.0071$ weight units. Given signed Bayesian shifts $\Delta w_q^{\mathrm{Bayes}} = \ln((1 - p_{0,q})/p_{0,q}) - \ln((1 - \hat{p}_q)/\hat{p}_q)$ and gain multipliers $g_q(a_{t,q}) = \mathrm{clip}(1.0 + 0.45\,a_{t,q}, 0.60, 1.45)$, positive and negative edge shifts are capped separately by the largest-magnitude active shift ($w_e(t+1) = \mathrm{clip}(w_{\mathrm{nom},e} - \Delta w_e^+ - \Delta w_e^-, w_{\min}, w_{\max})$), preventing opposing shifts from canceling while bounding worst-case adjacent-pair under-correction at $0.7151$ units (versus $1.6779$ units of $+45\%$ modulation headroom, a $2.35\times$ margin).
+
+\subsection{Scalable Local-Receptive-Field Quadratic Contextual Bandit}
+\label{sec:bandit}
+
+A standard unpooled linear contextual bandit~\cite{li2010contextual,russac2019weighted} using full-lattice feature vectors $\mathbf{x} \in \mathbb{R}^{d_{\mathrm{ctx}}}$ ($d_{\mathrm{ctx}} = 2|V| + |E| = 80, 357, 922, 1871$ for $d = 3, 5, 7, 9$) must maintain $N_q$ independent dense $d_{\mathrm{ctx}} \times d_{\mathrm{ctx}}$ inverse covariance matrices $\mathbf{A}_q^{-1}$, incurring $O(N_q d_{\mathrm{ctx}}^2) \sim O(d^6)$ memory and runtime ($4.30\ \mathrm{GB}$ / $5.56\ \mathrm{s}$ at $d=9$), statistical under-determination over $40$ windows, and unipolar upward action bias.
+
+To achieve $O(N_q)$ runtime and constant $0.0023\ \mathrm{MB}$ state, \texttt{RL-MWPM} employs a \textbf{Local-Receptive-Field Quadratic Action-Value Bandit} (\texttt{LocalQuad}) whose context dimension $d_{\mathrm{loc}} = 10$ is constant in $d$. For each qubit $q$ with incident detector set $\mathcal{N}(q)$ and incident edge set $\mathcal{E}(q)$, $\mathbf{z}_{t,q} \in \mathbb{R}^{10}$ captures strictly local features: bias ($1$), signed $\hat{\alpha}_q$, neighbor mean and max amplitudes ($\bar{\alpha}_{\mathrm{nbr}}, \max_{\mathrm{nbr}}\alpha$), local raw excess, local temporal innovation, local pairwise edge covariance $\bar{C}_{\mathcal{E}(q)}$, signed and RMS unexplained local residuals $(\bar{\mathbf{r}}_t - \mathbf{r}_0 - \mathbf{D}_{\mathrm{ST}}\hat{\boldsymbol{\alpha}})_{\mathcal{N}(q)}$, and global active defect fraction.
+
+We define a local neighborhood residual-improvement reward comparing action $a_{t,q}$ against the $a=0$ Bayesian prior ($r_{t,q}(0) \equiv 0$) with $c = 0.45$ and $K_q = \frac{10^4}{2|\mathcal{N}(q)|}$ (factor $\frac{1}{2}$ absorbed cleanly into the quadratic scale):
+\begin{equation}
+    r_{t,q}(\mathbf{a}_t) = K_q \left(\big\|(\bar{\mathbf{r}}_t - \mathbf{r}_0 - \mathbf{D}_{\mathrm{ST}}\hat{\boldsymbol{\alpha}})_{\mathcal{N}(q)}\big\|_2^2 - \big\|(\bar{\mathbf{r}}_t - \mathbf{r}_0 - \mathbf{D}_{\mathrm{ST}}(\hat{\boldsymbol{\alpha}} \odot \mathbf{g}_t))_{\mathcal{N}(q)}\big\|_2^2\right).
+    \label{eq:local_reward}
+\end{equation}
+
+\begin{proposition}[Exact Local Quadratic Decomposition, Clipping Saturation, and Trust-Region Surrogate]
+\label{prop:localquad}
+Hold neighbor actions $\mathbf{a}_{-q}$ fixed and define the neighbor-adjusted residual $\mathbf{e}_{-q} \triangleq \big(\bar{\mathbf{r}}_t - \mathbf{r}_0 - \mathbf{D}_{\mathrm{ST}}\hat{\boldsymbol{\alpha}} - \sum_{q' \neq q} (g_{q'} - 1)\hat{\alpha}_{q'}\mathbf{D}_{q'}\big)_{\mathcal{N}(q)}$ with $\mathbf{D}_q \triangleq [\mathbf{D}_{\mathrm{ST}}]_{\mathcal{N}(q), q}$. Using $K_q = \frac{10^4}{2|\mathcal{N}(q)|}$ and $g_q(a) = \mathrm{clip}(1 + c\,a, 0.60, 1.45)$ ($c = 0.45$):
+\begin{enumerate}
+    \item On the unsaturated interior $a \in [-\frac{0.40}{c}, \frac{0.45}{c}] = [-0.889, 1.0]$, $r_{t,q}(a, \mathbf{a}_{-q})$ is an exact concave quadratic plus a constant shift in $\mathbf{a}_{-q}$:
+    \begin{equation}
+        r_{t,q}(a, \mathbf{a}_{-q}) = \mathrm{const}(\mathbf{a}_{-q}) + b_{t,q}(\mathbf{a}_{-q})\,a - \frac{\kappa_q}{2}\,a^2,
+    \end{equation}
+    with slope $b_{t,q}(\mathbf{a}_{-q}) = \frac{10^4}{|\mathcal{N}(q)|} c\,\hat{\alpha}_q \langle \mathbf{e}_{-q}, \mathbf{D}_q \rangle$ and exact diagonal curvature
+    \begin{equation}
+        \kappa_q^{\mathrm{exact}} = \frac{10^4}{|\mathcal{N}(q)|} c^2 \hat{\alpha}_q^2 \|\mathbf{D}_q\|_2^2.
+        \label{eq:exact_kappa}
+    \end{equation}
+    \item Outside $[-0.889, 1.0]$, gain clipping saturates $g_q(a)$ at $0.60$ or $1.45$, so $r_{t,q}(a, \mathbf{a}_{-q})$ is flat (piecewise-constant in both saturated tails).
+    \item Neighbor interactions shift only the linear term via $\big|\sum_{q' \neq q} (g_{q'} - 1) c\,\hat{\alpha}_q\hat{\alpha}_{q'}\langle \mathbf{D}_q, \mathbf{D}_{q'}\rangle\big|$, bounded by Cauchy--Schwarz and local neighborhood degree.
+\end{enumerate}
+On the rotated \textsc{Stim} dictionary at full unit fault ($\hat{\alpha}_q = 1$), $\kappa_q^{\mathrm{exact}} \in [2.47, 33.33]$ ($d=3$), $[1.91, 24.91]$ (median $8.12$, $d=5$), $[2.15, 21.04]$ ($d=7$), and $[1.44, 14.08]$ ($d=9$). Consequently, the fixed controller curvature $\kappa = 1.5$ does not act as a global majorizer; rather, it functions as a conservative \textbf{empirical trust-region step-size parameter} regularizing action updates across moderate amplitudes ($\hat{\alpha}_q \approx 0.3\text{--}0.6$).
+\end{proposition}
+
+Modeling the surrogate linear-quadratic response $\mathbb{E}[r_{t,q} \mid \mathbf{z}_{t,q}, a] = (\boldsymbol{\theta}_{g(q)}^\top \tilde{\mathbf{z}}_{t,q})a - \frac{\kappa}{2}a^2$ across three structural role groups $g(q) \in \{\text{bulk data}, \text{boundary data}, \text{ancilla}\}$ ($\kappa = 1.5$, $\lambda = 15.0$, $\gamma_d = 0.98$, $\tilde{\mathbf{z}}_{t,q} = \mathbf{z}_{t,q}/\|\mathbf{z}_{t,q}\|_2$) yields a closed-form optimal action with zero-mean symmetric Thompson exploration $\xi_{t,q} \sim \mathcal{N}(0,1)$:
+\begin{equation}
+    a_{t,q} = \mathrm{clip}\!\left(\frac{1}{\kappa}\left(\hat{\boldsymbol{\theta}}_{g(q)}^\top \tilde{\mathbf{z}}_{t,q} + \alpha_{\mathrm{ucb}}\,\xi_{t,q}\,\sqrt{\tilde{\mathbf{z}}_{t,q}^\top \mathbf{A}_{g(q)}^{-1} \tilde{\mathbf{z}}_{t,q}}\right), \; -1, \; 1\right),
+    \label{eq:local_quad_predict}
+\end{equation}
+and an \textbf{exact action-dependent} discounted ridge update with $\boldsymbol{\psi}_{t,q} = a_{t,q}\tilde{\mathbf{z}}_{t,q}$ and pseudo-target $y_{t,q} = r_{t,q} + \frac{\kappa}{2}a_{t,q}^2$:
+\begin{equation}
+    \mathbf{A}_g \leftarrow \gamma_d \mathbf{A}_g + \sum_{q \in \mathcal{A}_{t,g}} \boldsymbol{\psi}_{t,q}\boldsymbol{\psi}_{t,q}^\top, \qquad
+    \mathbf{b}_g \leftarrow \gamma_d \mathbf{b}_g + \sum_{q \in \mathcal{A}_{t,g}} y_{t,q}\boldsymbol{\psi}_{t,q},
+    \label{eq:local_quad_update}
+\end{equation}
+computed via rank-1 Sherman--Morrison updates with forgetting applied once per active group per window. Noise-floor gating ($\|\Delta \mathbf{r}\|_2 < \epsilon_{\mathrm{floor}} = 0.005$) and a rollback watchdog ($R_t < -2.0$) enforce deterministic safety.
+
+\emph{Second-order covariance extension (\texttt{LocalQuad-Cov}):} Because Propositions~\ref{prop:corr} and~\ref{prop:localquad} along with \texttt{Elastic-Net} show that first-order residual minimization is already nearly solved by step~2 ($\mathbf{D}_{\mathrm{ST}}$), we also evaluate a second-order reward variant (\texttt{LocalQuad-Cov}) in Section~\ref{sec:proxy_crosstalk} that adds the local internal-edge covariance discrepancy $\hat{C}_{u,v} - C_{0,u,v} - (p_e(\mathbf{g}) - p_{e,0})$ pooled across $\mathcal{E}(q)$ with frozen hyperparameters.
+
+% =========================================================================
+\section{Experimental Setup, Per-Distance Tuning, and Statistical Methodology}
+\label{sec:setup}
+% =========================================================================
+
+Simulations use circuit-level Pauli noise in \textsc{Stim}~\cite{gidney2021stim} on rotated surface codes ($d \in \{3, 5, 7, 9\}$, $d$ rounds) decoded by \textsc{PyMatching v2}~\cite{higgott2025sparse} with nominal $p_0 = 0.001$ and $w_e \in [2.85, 14.0]$. To ensure fair baseline tuning without overfitting a single distance or leaking test seeds, we tuned DGR ($\alpha \in \{0.03, 0.05, 0.10, 0.15, 0.20, 0.35, 0.50\}$), EMA-Heuristic $(\alpha, \beta)$, and Spitz-Corr $(p_{\min}, p_{\max})$ \textbf{independently at each distance $d \in \{3, 5, 7, 9\}$} on $12$ held-out validation seeds ($\{1000, \dots, 1011\}$) prior to testing. This selected DGR $\alpha = 0.20$ ($d=3$), $0.35$ ($d=5$), $0.15$ ($d=7$), and $0.10$ ($d=9$), alongside EMA $(0.15, 1.0)$ and Spitz $(10^{-3}, 0.10)$.
+
+Principal test benchmarks evaluate $N = 30$ disjoint seeds ($\{42, \dots, 71\}$, $40$ windows/seed at $d=3,5$ and $25$ at $d=7$, $W=250$ telemetry shots, $2{,}500\text{--}5{,}000$ evaluation shots/window), plus an expanded $d=9$ scaling benchmark ($N=20$ seeds $\{42, \dots, 61\}$, $25$ windows/seed, $10{,}000$ evaluation shots/window, $5 \times 10^6$ shots per decoder). All decoders receive identical per-seed trajectories with strictly isolated decoder state and strict $t-1 \to t$ causality. Because consecutive windows within one trajectory are temporally correlated, all paired $t$-tests, Wilcoxon tests, bootstrap confidence intervals, and \textbf{Holm--Bonferroni step-down adjusted $p$-values} across the predeclared $\{d=3, 5, 7\}$ comparison family are computed strictly at the \textbf{independent seed level}.
+
+We examine:
+\begin{itemize}
+    \item \textit{Support recovery \& cone RSV:} $k \in \{1, 2, 3, 4, 6\}$ simultaneous faults ($p=0.040$) and mixed data+ancilla faults across $W \in \{100, 250, 500\}$ and $d \in \{3, 5, 7\}$.
+    \item \textit{TLS switching (Regime B):} Boundary Markov clusters ($p_0 = 0.001 \leftrightarrow 0.040$, $\gamma_{\mathrm{on}} = 0.035, \gamma_{\mathrm{off}} = 0.040$) across $d \in \{3, 5, 7, 9\}$.
+    \item \textit{Correlated $2\times 2$ crosstalk, inhomogeneous mismatch, \& \texttt{LocalQuad-Cov}:} Central $2\times 2$ crosstalk ($p_{1q} \to 0.035$, $p_{2q}: 0.002 \to 0.020$; $N=30$ seeds), plus a frozen $N=30$ test of \texttt{LocalQuad-Cov} across crosstalk, uncalibrated inhomogeneous $p_0(q) \in [0.0005, 0.004]$, and combined mismatch.
+    \item \textit{Two-sided drift \& ancilla-readout drift:} Cooling/heating OU drift around $p_0 = 0.003$ ($N=20$, $d=3$) and six-ancilla readout jumps $p_m: 0.005 \to 0.040$ ($N=15$, $d=5$).
+\end{itemize}
+
+% =========================================================================
+\section{Results}
+\label{sec:results}
+% =========================================================================
+
+\subsection{Sparse Support Recovery under High Dictionary Coherence}
+\label{sec:support_recovery}
+
+Table~\ref{tab:support_recovery} and Figure~\ref{fig:nnls_scale}(a) evaluate fault-localization fidelity across unregularized NNLS, $\ell_1$-NNLS, Elastic-Net NNLS, and NN-SBL despite coherence $\mu = 0.9556$ at $d=5$ ($20$ trials per setting, $W=250$). Consistent with Proposition~\ref{prop:rsv} ($\sigma_{\min,+} \ge 0.0178$ at $d=5$), explicit sparsity regularization suppresses sidelobe false positives: across $k \in \{1, 2, 3, 4, 6\}$, $\ell_1$-NNLS and NN-SBL raise support-recovery F1 from $0.790\text{--}0.867$ (unregularized NNLS) to $0.815\text{--}0.900$ while lowering $\hat{p}_q$ RMSE (e.g., $k=3$: precision $0.73 \to 0.81$, F1 $0.832 \to 0.883$, $\mathrm{RMSE}\ 0.00328 \to 0.00282$) and improving mixed data+ancilla space-time recovery ($0.820 \to 0.847$). At $W=500$, $\ell_1$-NNLS reaches $0.90$ precision and $0.934$ F1 ($0.936$ for NN-SBL).
+
+\begin{table}[htbp]
+\caption{Sparse support-recovery fidelity (Precision, Recall, F1, probability RMSE, and solve time) at $d=5$, $W=250$ ($\mu = 0.9556$) across simultaneous fault counts $k$ and mixed data+ancilla space-time (ST) faults.}
+\label{tab:support_recovery}
+\centering
+\resizebox{0.96\textwidth}{!}{%
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+Fault Setting & Solver & Precision & Recall & F1 Score & $\hat{p}_q$ RMSE & Solve (ms) \\
+\midrule
+$k=2$ data & Unreg NNLS & $0.707$ & $0.975$ & $0.800$ & $0.00273$ & $0.59$ \\
+$k=2$ data & $\ell_1$-NNLS & $0.795$ & $0.975$ & $\mathbf{0.864}$ & $0.00247$ & $0.58$ \\
+$k=2$ data & Elastic-Net & $0.787$ & $0.975$ & $0.857$ & $0.00250$ & $0.53$ \\
+$k=2$ data & NN-SBL & $0.740$ & $0.975$ & $0.822$ & $\mathbf{0.00234}$ & $1.35$ \\
+\midrule
+$k=3$ data & Unreg NNLS & $0.729$ & $1.000$ & $0.832$ & $0.00328$ & $0.64$ \\
+$k=3$ data & $\ell_1$-NNLS & $0.800$ & $1.000$ & $0.876$ & $0.00311$ & $0.68$ \\
+$k=3$ data & Elastic-Net & $0.788$ & $1.000$ & $0.868$ & $0.00319$ & $0.60$ \\
+$k=3$ data & NN-SBL & $0.813$ & $1.000$ & $\mathbf{0.883}$ & $\mathbf{0.00282}$ & $1.61$ \\
+\midrule
+$k=4$ ST (data+anc) & Unreg NNLS & $0.739$ & $0.950$ & $0.820$ & $0.00392$ & $0.64$ \\
+$k=4$ ST (data+anc) & $\ell_1$-NNLS & $0.780$ & $0.950$ & $\mathbf{0.847}$ & $0.00388$ & $0.65$ \\
+$k=4$ ST (data+anc) & Elastic-Net & $0.756$ & $0.950$ & $0.833$ & $0.00396$ & $0.60$ \\
+$k=4$ ST (data+anc) & NN-SBL & $0.769$ & $0.950$ & $0.841$ & $\mathbf{0.00374}$ & $1.62$ \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\subsection{Multi-Distance Causal TLS Comparison ($d \in \{3, 5, 7, 9\}$) and Holm--Bonferroni Analysis}
+\label{sec:master_results}
+
+Table~\ref{tab:master_benchmark} and Figures~\ref{fig:pareto}--\ref{fig:lambda_scaling} report the strict-causal ($t-1 \to t$) comparison across $d \in \{3, 5, 7\}$ ($N=30$ seeds) and the $d=9$ scaling experiment ($N=20$ seeds, $5\times 10^6$ shots per decoder). Four findings emerge:
+\begin{enumerate}
+    \item \textit{Decoupled cycle-time matching:} Inner C++ matching latency stays below the $1.0\ \mu\mathrm{s}/\text{round}$ deadline across every distance ($0.118\text{--}0.333\ \mu\mathrm{s}/\text{round}$ for $d \in \{3, 5, 7\}$, and $0.567\ \mu\mathrm{s}/\text{round}$ for $d=9$), whereas \textsc{recMWPM} requires $3.029\text{--}34.380\ \mu\mathrm{s}/\text{round}$.
+    \item \textit{Significant suppression over Static-MWPM ($d \le 7$) and comparison with per-distance tuned DGR:} Across $d \in \{3, 5, 7\}$, \texttt{RL-MWPM} significantly lowers LER relative to Static-MWPM ($0.01373$ vs.\ $0.01642$ at $d=3$, $p_{\mathrm{Holm}} = 2.83\times 10^{-5}$; $0.00271$ vs.\ $0.00381$ at $d=5$, $p_{\mathrm{Holm}} = 1.89\times 10^{-6}$; $0.00040$ vs.\ $0.00059$ at $d=7$, $p_{\mathrm{Holm}} = 2.07\times 10^{-4}$). Against per-distance tuned DGR, \texttt{RL-MWPM} achieves lower LER at $d=3$ ($0.01373$ vs.\ $0.01607$, $p_{\mathrm{raw}} = 0.0385$, $p_{\mathrm{Holm}} = 0.1155$), while DGR holds a slight numerical edge at $d=5$ ($0.00256$ vs.\ $0.00271$, $p_{\mathrm{raw}} = 0.0661$) and $d=7$ ($0.00034$ vs.\ $0.00040$, $p_{\mathrm{raw}} = 0.0564$); after Holm--Bonferroni correction over $\{d=3,5,7\}$, the two decoders remain statistically tied ($p_{\mathrm{Holm}} = 0.1155$).
+    \item \textit{Attribution of bandit vs.\ prior:} \texttt{RL-MWPM (LocalQuad)} and \texttt{Prior-Only (No RL)} show statistical parity at all tested distances ($p_{\mathrm{Holm}} = 0.840$ at $d=3$, $0.163$ at $d=5$, $0.339$ at $d=7$), confirming that regularized space-time estimation drives the accuracy improvement while \texttt{LocalQuad} preserves prior performance.
+    \item \textit{Finite-window boundary at $d=9$ ($|V|=720, W=250$):} Evaluating $5 \times 10^6$ shots per decoder at $d=9$ reveals a scaling boundary: while tuned DGR reaches $592$ errors ($0.000118 \pm 0.000027$), \texttt{Prior-Only} ($942$ errors, $0.000188 \pm 0.000058$) and \texttt{RL-MWPM} ($945$ errors, $0.000189 \pm 0.000060$) match Static-MWPM ($916$ errors, $0.000183 \pm 0.000033$; $p_t = 0.865$) in mean LER despite a lower median ($0.000124$ vs.\ $0.000148$). With $|V|=720$ detectors at fixed $W=250$, unadjusted Gaussian extremes ($\max_i |z_{t,i}| > 3.2$) trigger overly frequent fast resets ($\gamma=0.80$) on high-burst seeds, whereas DGR updates only matched edges.
+\end{enumerate}
+
+\begin{table}[htbp]
+\caption{Strict-causal ($t-1 \to t$) multi-distance TLS benchmark with per-distance held-out tuned baselines ($N=30$ seeds for $d \in \{3, 5, 7\}$; $N=20$ seeds, $5\times 10^6$ shots/decoder for $d=9$). Bold entries denote the lowest practical causal LER at each distance.}
+\label{tab:master_benchmark}
+\centering
+\resizebox{0.96\textwidth}{!}{%
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Decoder & LER $\pm$ SEM ($d=3$) & $\eta_{\mathrm{adapt}}$ ($d=3$) & Inner ($\mu\mathrm{s}$/rnd) & Outer (ms/win) \\
+\midrule
+Static-MWPM & $0.01642 \pm 0.00148$ & $0.0\%$ & $0.120$ & $0.00$ \\
+recMWPM~\cite{demartiiolius2023correlated} & $0.01643 \pm 0.00150$ & $-0.3\%$ & $3.029$ & $0.00$ \\
+DGR (Tuned, $\alpha=0.20$)~\cite{wang2023dgr} & $0.01607 \pm 0.00188$ & $+6.8\%$ & $0.131$ & $2.60$ \\
+Spitz-Corr (Tuned)~\cite{spitz2018adaptive} & $0.03753 \pm 0.00254$ & $-412.5\%$ & $0.168$ & $0.88$ \\
+EMA-Heuristic (Tuned) & $0.01578 \pm 0.00140$ & $+12.4\%$ & $0.125$ & $0.40$ \\
+\textbf{Prior-Only (No RL)} & $\mathbf{0.01371 \pm 0.00136}$ & $\mathbf{+52.8\%}$ & $0.122$ & $0.69$ \\
+RL-MWPM (LocalQuad) & $0.01373 \pm 0.00135$ & $+52.6\%$ & $\mathbf{0.118}$ & $0.78$ \\
+Oracle-MWPM (Upper Bound) & $0.01130 \pm 0.00119$ & $100.0\%$ & $0.121$ & $0.00$ \\
+\midrule
+ & LER $\pm$ SEM ($d=5$) & $\eta_{\mathrm{adapt}}$ ($d=5$) & & \\
+\midrule
+Static-MWPM & $0.00381 \pm 0.00033$ & $0.0\%$ & $0.187$ & $0.00$ \\
+recMWPM & $0.00394 \pm 0.00037$ & $-8.1\%$ & $11.272$ & $0.00$ \\
+\textbf{DGR (Tuned, $\alpha=0.35$)} & $\mathbf{0.00256 \pm 0.00033}$ & $\mathbf{+73.2\%}$ & $0.204$ & $3.69$ \\
+Spitz-Corr (Tuned) & $0.00889 \pm 0.00069$ & $-299.2\%$ & $0.284$ & $2.66$ \\
+EMA-Heuristic (Tuned) & $0.00329 \pm 0.00033$ & $+30.5\%$ & $0.216$ & $1.20$ \\
+Prior-Only (No RL) & $0.00270 \pm 0.00038$ & $+65.3\%$ & $0.205$ & $1.24$ \\
+RL-MWPM (LocalQuad) & $0.00271 \pm 0.00039$ & $+64.4\%$ & $0.203$ & $1.32$ \\
+Oracle-MWPM (Upper Bound) & $0.00211 \pm 0.00031$ & $100.0\%$ & $0.195$ & $0.00$ \\
+\midrule
+ & LER $\pm$ SEM ($d=7$) & $\eta_{\mathrm{adapt}}$ ($d=7$) & & \\
+\midrule
+Static-MWPM & $0.00059 \pm 0.00006$ & $0.0\%$ & $0.310$ & $0.00$ \\
+recMWPM & $0.00067 \pm 0.00009$ & $-24.4\%$ & $34.380$ & $0.00$ \\
+\textbf{DGR (Tuned, $\alpha=0.15$)} & $\mathbf{0.00034 \pm 0.00005}$ & $\mathbf{+72.7\%}$ & $0.329$ & $7.17$ \\
+Spitz-Corr (Tuned) & $0.00135 \pm 0.00015$ & $-230.2\%$ & $0.442$ & $7.77$ \\
+EMA-Heuristic (Tuned) & $0.00051 \pm 0.00007$ & $+23.3\%$ & $0.342$ & $3.40$ \\
+Prior-Only (No RL) & $0.00040 \pm 0.00008$ & $+56.0\%$ & $0.332$ & $4.23$ \\
+RL-MWPM (LocalQuad) & $0.00040 \pm 0.00007$ & $+56.9\%$ & $0.333$ & $3.93$ \\
+Oracle-MWPM (Upper Bound) & $0.00025 \pm 0.00005$ & $100.0\%$ & $0.319$ & $0.00$ \\
+\midrule
+ & LER $\pm$ SEM ($d=9$, $n_{\mathrm{err}}/5\mathrm{M}$) & $\eta_{\mathrm{adapt}}$ ($d=9$) & & \\
+\midrule
+Static-MWPM ($916/5\mathrm{M}$) & $0.00018 \pm 0.00003$ & $0.0\%$ & $0.522$ & $0.00$ \\
+\textbf{DGR (Tuned, $\alpha=0.10$, $592/5\mathrm{M}$)} & $\mathbf{0.00012 \pm 0.00003}$ & $\mathbf{+65.5\%}$ & $0.547$ & $12.92$ \\
+Spitz-Corr ($1918/5\mathrm{M}$) & $0.00038 \pm 0.00006$ & $-202.4\%$ & $0.704$ & $16.29$ \\
+EMA-Heuristic ($926/5\mathrm{M}$) & $0.00019 \pm 0.00004$ & $-2.0\%$ & $0.573$ & $7.11$ \\
+Prior-Only ($942/5\mathrm{M}$) & $0.00019 \pm 0.00006$ & $-5.3\%$ & $0.567$ & $18.57$ \\
+RL-MWPM (LocalQuad, $945/5\mathrm{M}$) & $0.00019 \pm 0.00006$ & $-5.9\%$ & $0.567$ & $14.64$ \\
+Oracle-MWPM ($421/5\mathrm{M}$) & $0.00008 \pm 0.00003$ & $100.0\%$ & $0.535$ & $0.00$ \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.82\textwidth]{figures/figure2_pareto_frontier.png}
+    \caption{Decoding accuracy versus inner-loop matching latency Pareto frontier at $d=3$ ($N=30$ seeds, strict causal $t-1 \to t$). \texttt{RL-MWPM (LocalQuad)} ($0.118\ \mu\mathrm{s}/\text{round}$, $\mathrm{LER}=0.01373$) outperforms Tuned DGR ($0.01607$) and Static-MWPM ($0.01642$), while \textsc{recMWPM} breaches the $1.0\ \mu\mathrm{s}$ cycle deadline.}
+    \label{fig:pareto}
+\end{figure}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.90\textwidth]{figures/figure3_lambda_suppression.png}
+    \caption{Multi-distance causal scaling across $d \in \{3, 5, 7\}$ ($N=30$ seeds). (a) Cumulative LER scaling (mean $\pm$ SEM). (b) Stepwise suppression factors $\Lambda_{3/5}$ and $\Lambda_{5/7}$.}
+    \label{fig:lambda_scaling}
+\end{figure}
+
+\FloatBarrier
+\subsection{Outer-Loop Scalability ($d \in \{3, 5, 7, 9\}$) and Update-Cadence Staleness}
+\label{sec:latency}
+
+Table~\ref{tab:latency} and Figures~\ref{fig:nnls_scale}(b)--(c) disaggregate isolated active-window outer-loop runtime and memory across $d \in \{3, 5, 7, 9\}$. Unpooled global-context LinUCB exhibits $O(N_q d_{\mathrm{ctx}}^2)$ scaling, growing from $1.08\ \mathrm{ms}$ ($d=3$) to $879.98\ \mathrm{ms}$ ($629.11\ \mathrm{MB}$) at $d=7$ and $5{,}556.43\ \mathrm{ms}$ ($4.30\ \mathrm{GB}$) at $d=9$. Replacing global matrices with $3$ role-pooled $10 \times 10$ matrices ($0.0023\ \mathrm{MB}$ constant memory) cuts total Python outer-loop latency of \texttt{RL-MWPM} to $0.80\ \mathrm{ms}$ ($d=3$), $1.17\ \mathrm{ms}$ ($d=5$, $27.3\times$ speedup), $4.50\ \mathrm{ms}$ ($d=7$, $195.5\times$ speedup), and $10.79\ \mathrm{ms}$ ($d=9$, $514.9\times$ speedup), with the bandit update itself taking $<0.28\ \mathrm{ms}$ across all distances.
+
+Crucially, we distinguish inner decoding latency from asynchronous outer-loop cadence: while $d \le 7$ remains inside a $1\text{--}10\ \mathrm{ms}$ batch arrival interval, the $10.79\ \mathrm{ms}$ microbenchmark ($14.64\ \mathrm{ms}$ inline) at $d=9$ exceeds $10\ \mathrm{ms}$, inducing a $1\text{--}2$ window asynchronous lag. Figure~\ref{fig:nnls_scale}(c) quantifies this staleness penalty directly at $W=250$: at $d=5$, $\eta_{\mathrm{adapt}}$ declines from $68.5\%$ (lag $1$) to $53.7\%$ (lag $2$), $35.2\%$ (lag $3$), and $2.5\%$ (lag $5$); at $d=7$, it falls from $51.5\%$ (lag $1$) to $35.5\%$ (lag $2$) and $6.5\%$ (lag $5$).
+
+\begin{table}[htbp]
+\caption{Active-window outer-loop scalability across $d \in \{3, 5, 7, 9\}$ ($W=250$): Unpooled Global-Context LinUCB vs.\ \texttt{RL-MWPM (LocalQuad)}.}
+\label{tab:latency}
+\centering
+\resizebox{0.96\textwidth}{!}{%
+\begin{tabular}{@{}cccccccccc@{}}
+\toprule
+$d$ & $N_q$ & $|V|$ & $d_{\mathrm{ctx}}$ (Global) & Global Mem & Global Total & Deconv+Ctx & Rebuild & LocalQuad Bandit & RL-MWPM Total (Speedup) \\
+\midrule
+$3$ & $17$ & $24$ & $80$ & $0.83\ \mathrm{MB}$ & $1.08\ \mathrm{ms}$ & $0.28\ \mathrm{ms}$ & $0.16\ \mathrm{ms}$ & $0.14\ \mathrm{ms}$ & $\mathbf{0.80\ \mathrm{ms}}$ ($1.3\times$) \\
+$5$ & $49$ & $120$ & $357$ & $47.65\ \mathrm{MB}$ & $32.02\ \mathrm{ms}$ & $0.58\ \mathrm{ms}$ & $0.39\ \mathrm{ms}$ & $0.22\ \mathrm{ms}$ & $\mathbf{1.17\ \mathrm{ms}}$ ($27.3\times$) \\
+$7$ & $97$ & $336$ & $922$ & $629.11\ \mathrm{MB}$ & $879.98\ \mathrm{ms}$ & $2.98\ \mathrm{ms}$ & $0.75\ \mathrm{ms}$ & $0.18\ \mathrm{ms}$ & $\mathbf{4.50\ \mathrm{ms}}$ ($195.5\times$) \\
+$9$ & $161$ & $720$ & $1871$ & $4{,}299.95\ \mathrm{MB}$ & $5{,}556.43\ \mathrm{ms}$ & $8.67\ \mathrm{ms}$ & $1.72\ \mathrm{ms}$ & $0.28\ \mathrm{ms}$ & $\mathbf{10.79\ \mathrm{ms}}$ ($514.9\times$) \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.96\textwidth]{figures/figure_nnls_recovery_scalability.png}
+    \caption{(a) Support-recovery F1 across simultaneous fault counts $k \in \{1..6\}$ and mixed space-time faults at $d=5$, $W=250$. (b) Outer-loop latency scaling ($d \in \{3, 5, 7, 9\}$): \texttt{LocalQuad} achieves $4.50\ \mathrm{ms}$ ($d=7$) and $10.79\ \mathrm{ms}$ ($d=9$) with $0.0023\ \mathrm{MB}$ state. (c) Recovery decay under asynchronous staleness lags of $1\text{--}5$ windows.}
+    \label{fig:nnls_scale}
+\end{figure}
+
+\FloatBarrier
+\subsection{Component Ablations, Two-Sided Adaptation, and Drift Replay}
+\label{sec:ablation}
+
+Table~\ref{tab:ablation} isolates each architectural module over $N=30$ strict-causal seeds at $d=3$ and $d=5$. Replacing unregularized spatial NNLS and innovation-gated EMA (Config~3: $\mathrm{LER}=0.01605$ at $d=3$, $0.00273$ at $d=5$) with Elastic-Net space-time deconvolution and two-sided CUSUM (Config~5) lowers $d=3$ LER to $0.01371$ ($0.00270$ at $d=5$). Adding \texttt{LocalQuad} modulation (Config~6) preserves this accuracy cleanly at $0.01373$ ($d=3$) and $0.00271$ ($d=5$).
+
+\begin{table}[htbp]
+\caption{Component ablation at $d=3$ and $d=5$ under strict-causal TLS switching ($N=30$ seeds).}
+\label{tab:ablation}
+\centering
+\resizebox{0.96\textwidth}{!}{%
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Configuration & LER ($d=3$) & $\eta_{\mathrm{adapt}}$ ($d=3$) & LER ($d=5$) & $\eta_{\mathrm{adapt}}$ ($d=5$) \\
+\midrule
+1. Static-MWPM (Baseline) & $0.01642 \pm 0.00148$ & $0.0\%$ & $0.00381 \pm 0.00033$ & $0.0\%$ \\
+2. Innovation-EMA + Binary $\mathbf{\Pi}$ (No NNLS) & $0.01663 \pm 0.00152$ & $-4.2\%$ & $0.00295 \pm 0.00040$ & $50.1\%$ \\
+3. Unreg NNLS + $\mathbf{\Pi}_{\mathrm{cont}}$ + Innovation-EMA & $0.01605 \pm 0.00151$ & $+7.2\%$ & $0.00273 \pm 0.00038$ & $63.1\%$ \\
+4. Elastic-Net ST-NNLS + $\mathbf{\Pi}_{\mathrm{cont}}$ + Innovation-EMA (No RL) & $0.01380 \pm 0.00136$ & $+51.2\%$ & $0.00275 \pm 0.00040$ & $62.0\%$ \\
+5. Elastic-Net ST-NNLS + $\mathbf{\Pi}_{\mathrm{cont}}$ + True CUSUM (No RL) & $\mathbf{0.01371 \pm 0.00136}$ & $\mathbf{+52.8\%}$ & $\mathbf{0.00270 \pm 0.00038}$ & $\mathbf{+65.3\%}$ \\
+6. RL-MWPM (Elastic-Net ST + CUSUM + LocalQuad) & $0.01373 \pm 0.00135$ & $+52.6\%$ & $0.00271 \pm 0.00039$ & $+64.4\%$ \\
+Oracle-MWPM & $0.01130 \pm 0.00119$ & $100.0\%$ & $0.00211 \pm 0.00031$ & $100.0\%$ \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\emph{Two-sided thermal drift ($N=20$, $d=3$, $p_0=0.003$):} Under alternating cooling ($p \in [0.0003, 0.0020]$) and warming plus defect jumps ($p \le 0.040$), two-sided estimation reduces physical error-rate $\hat{p}_q$ RMSE by $3.07\times$ relative to one-sided clipping ($0.00991 \to 0.00323$) and lowers LER significantly relative to one-sided adaptation ($0.00243 \to 0.00226$, paired $t = 5.74$, $p = 1.57 \times 10^{-5}$). Because Static ($0.00193$) and Oracle ($0.00183$) are separated by only $1.0\times 10^{-4}$ under mild uniform cooling, finite-$W=250$ estimation still remains above Static until thermal contrast widens.
+
+\emph{Combined drift replay ($d=5$, seed $101$):} Figure~\ref{fig:drift_replay} evaluates combined OU thermal drift plus TLS switching over $40$ windows, suppressing mean LER from $0.00338$ (Static) to $0.00224$ relative to the Oracle ($0.00199$). Figure~\ref{fig:hyperparams} maps broad flat plateaus across $W \ge 250$, $z_{\mathrm{jump}} \in [2.0, 6.0]$, $\theta_\alpha \in [0.05, 0.30]$, and $c \in [0.1, 2.0]$.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.86\textwidth]{figures/figure4_hardware_validation.png}
+    \caption{Combined OU thermal + TLS drift tracking replay at $d=5$ ($40$ windows, $W=250$, seed $101$). (a) Peak defect rate $p_{\max}(t)$. (b) Mean LER drops from $0.00338$ (Static-MWPM) to $0.00224$ (RL-MWPM) vs.\ $0.00199$ (Oracle-MWPM).}
+    \label{fig:drift_replay}
+\end{figure}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.86\textwidth]{figures/figure5_hyperparameter_sensitivity.png}
+    \caption{Four-parameter sensitivity sweeps at $d=5$ ($5$ seeds, $30$ windows/seed; dashed lines mark Static and Oracle baselines).}
+    \label{fig:hyperparams}
+\end{figure}
+
+\FloatBarrier
+\subsection{Space-Time Ancilla Remediation, Correlated Crosstalk, and Covariance-Aware \texttt{LocalQuad-Cov}}
+\label{sec:proxy_crosstalk}
+
+Figure~\ref{fig:regime_c}(a) evaluates augmenting $\mathbf{D}_{\mathrm{lin}}$ with explicit ancilla columns ($\mathbf{D}_{\mathrm{ST}}$) under targeted six-ancilla readout jumps ($p_m: 0.005 \to 0.040$, $N=15$ seeds, $d=5$). Restricting NNLS strictly to spatial data columns (\texttt{Spatial-Only}) misattributes vertical excitations onto neighboring data qubits ($\mathrm{LER} = 0.00143$ vs.\ Static $0.00141$, with median peak data-qubit leakage amplitude $\alpha_{\max} = 1.350$). Joint space-time deconvolution ($\mathbf{D}_{\mathrm{ST}}$) cuts false data-qubit leakage $2.88\times$ (to $0.469$) and lowers LER toward Oracle-MWPM ($0.00115$): $0.00132 \pm 0.00003$ for \texttt{Space-Time Prior (No RL)} and $0.00133 \pm 0.00003$ for \texttt{Space-Time RL-MWPM (LocalQuad)}, significantly improving upon \texttt{Spatial-Only} (paired $t = 4.75$, $p = 3.11 \times 10^{-4}$).
+
+Figure~\ref{fig:regime_c}(b) reports the $30$-seed Regime C correlated $2\times 2$ crosstalk benchmark ($d=5$, $p_{2q} \to 0.020$). Static calibration incurs $\mathrm{LER} = (2.98 \pm 0.39) \times 10^{-4}$, whereas \texttt{RL-MWPM (LocalQuad)} reduces LER to $(1.98 \pm 0.22) \times 10^{-4}$ relative to the Oracle at $(1.56 \pm 0.17) \times 10^{-4}$. \texttt{RL-MWPM} matches both Tuned DGR ($(1.98 \pm 0.21) \times 10^{-4}$) and \texttt{Prior-Only (No RL)} ($(1.97 \pm 0.22) \times 10^{-4}$, paired $p = 0.326$), while achieving lower LER than fixed-gain ($(2.04 \pm 0.22) \times 10^{-4}$) and random-action ($(2.06 \pm 0.23) \times 10^{-4}$) controls. Window-level proxy reward $R_t$ correlates significantly with physical LER reduction ($r = 0.230$, $p = 7.69 \times 10^{-6}$, $n=370$).
+
+Table~\ref{tab:option_b} reports our controlled frozen evaluation of the second-order covariance-aware extension (\texttt{LocalQuad-Cov}) over $N=30$ disjoint seeds across Regime C crosstalk, uncalibrated inhomogeneous $p_0(q) \in [0.0005, 0.004]$, and combined mismatch. Across all three regimes, \texttt{LocalQuad-Cov} stays in statistical parity with \texttt{Prior-Only (No RL)} ($p_{\mathrm{Holm}} \in [0.249, 1.000]$) and first-order \texttt{LocalQuad} ($p_{\mathrm{Holm}} \in [0.332, 1.000]$), confirming that regularized space-time estimation already captures the recoverable mismatch on $250$-shot windows.
+
+\begin{table}[htbp]
+\caption{Controlled frozen comparison of first-order \texttt{LocalQuad} and second-order covariance-aware \texttt{LocalQuad-Cov} against \texttt{Prior-Only (No RL)} ($d=5$, $N=30$ paired seeds per regime).}
+\label{tab:option_b}
+\centering
+\resizebox{0.96\textwidth}{!}{%
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+Regime & Static & Prior-Only & LocalQuad (1st) & LocalQuad-Cov (2nd) & Oracle & $p_{\mathrm{Holm}}$ (Cov vs.\ Prior) \\
+\midrule
+Regime C ($2\times 2$ Crosstalk) & $0.00032$ & $0.00021$ & $0.00020$ & $0.00020$ & $0.00016$ & $0.249$ ($p_{\mathrm{raw}} = 0.083$) \\
+Uncalibrated Inhomog $p_0$ + TLS & $0.00429$ & $0.00311$ & $0.00313$ & $0.00312$ & $0.00256$ & $0.944$ ($p_{\mathrm{raw}} = 0.472$) \\
+Combined Crosstalk + Inhomog $p_0$ & $0.00039$ & $0.00026$ & $0.00026$ & $0.00026$ & $0.00019$ & $1.000$ ($p_{\mathrm{raw}} = 1.000$) \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.92\textwidth]{figures/figure6_proxy_validation_ablation.png}
+    \caption{(a) Six-ancilla readout drift at $d=5$ ($N=15$ seeds): joint space-time deconvolution $\mathbf{D}_{\mathrm{ST}}$ reduces LER from $0.00143$ (\texttt{Spatial-Only}) to $0.00132\text{--}0.00133$ ($p = 3.11 \times 10^{-4}$) and cuts data-qubit leakage $2.88\times$. (b) Regime C correlated crosstalk ($N=30$ seeds): \texttt{RL-MWPM (LocalQuad)} achieves $1.98 \times 10^{-4}$ vs.\ $2.98 \times 10^{-4}$ Static, matching Tuned DGR ($1.98 \times 10^{-4}$) and Prior-Only ($1.97 \times 10^{-4}$).}
+    \label{fig:regime_c}
+\end{figure}
+
+% =========================================================================
+\FloatBarrier
+\section{IBM Quantum Heron 1D Repetition-Code Streaming Study}
+\label{sec:ibm_hardware}
+% =========================================================================
+
+To verify causal, label-free streaming on physical superconducting hardware, we evaluate $90{,}000$ hardware shots collected across $156$-qubit IBM Heron processors (\texttt{ibm\_fez} and \texttt{ibm\_kingston})~\cite{ibmheron2024,qiskit2024runtime}. Because heavy-hex connectivity cannot natively embed $d \ge 5$ rotated 2D surface codes without SWAP routing, this study uses fault-tolerant linear bit-flip repetition codes ($d \in \{3, 5, 7\}$, $r=d$ rounds, $2d-1$ transmons, zero SWAP gates, $12/40/84$ native \texttt{cz} gates) strictly as a \textbf{hardware streaming feasibility and covariance-stability test}, rather than 2D surface-code validation. Each campaign spans $10{,}000$ shots per distance ($40 \times 250$-shot causal windows) across live \texttt{ibm\_fez}, live \texttt{ibm\_kingston}, and an archived higher-noise \texttt{ibm\_fez} dataset replayed causally.
+
+\begin{table}[htbp]
+\caption{Causal label-free 1D repetition-code streaming across $90{,}000$ IBM Heron shots ($10{,}000$ shots/distance). Values report logical error counts ($n_{\mathrm{err}}$), empirical LER ($\%$) with $95\%$ Wilson confidence intervals for RL-MWPM, and exact McNemar $p$-values vs.\ Static-MWPM and DGR.}
+\label{tab:ibm_hardware}
+\centering
+\resizebox{0.96\textwidth}{!}{%
+\begin{tabular}{@{}lcccccccc@{}}
+\toprule
+Campaign & $d$ & $T_2$ ($\mu\mathrm{s}$) & Static & Spitz-Corr & DGR & RL-MWPM ($95\%$ Wilson CI) & $p_{\text{Stat}}$ & $p_{\text{DGR}}$ \\
+\midrule
+Live \texttt{ibm\_fez} & $3$ & $44.8\text{--}264.0$ & $4$ ($0.04\%$) & $29$ ($0.29\%$) & $4$ ($0.04\%$) & $6$ ($0.06\%$, $[0.03, 0.13]\%$) & $0.500$ & $0.625$ \\
+Live \texttt{ibm\_fez} & $5$ & $44.8\text{--}264.0$ & $1$ ($0.01\%$) & $34$ ($0.34\%$) & $0$ ($0.00\%$) & $2$ ($0.02\%$, $[0.01, 0.07]\%$) & $1.000$ & $0.500$ \\
+Live \texttt{ibm\_fez} & $7$ & $10.4\text{--}264.0$ & $1$ ($0.01\%$) & $22$ ($0.22\%$) & $0$ ($0.00\%$) & $1$ ($0.01\%$, $[0.00, 0.06]\%$) & $1.000$ & $1.000$ \\
+\midrule
+Live \texttt{ibm\_kingston} & $3$ & $55.8\text{--}487.6$ & $3$ ($0.03\%$) & $6$ ($0.06\%$) & $3$ ($0.03\%$) & $3$ ($0.03\%$, $[0.01, 0.09]\%$) & $1.000$ & $1.000$ \\
+Live \texttt{ibm\_kingston} & $5$ & $19.1\text{--}487.6$ & $5$ ($0.05\%$) & $18$ ($0.18\%$) & $4$ ($0.04\%$) & $8$ ($0.08\%$, $[0.04, 0.16]\%$) & $0.250$ & $0.125$ \\
+Live \texttt{ibm\_kingston} & $7$ & $19.1\text{--}487.6$ & $6$ ($0.06\%$) & $27$ ($0.27\%$) & $2$ ($0.02\%$) & $6$ ($0.06\%$, $[0.03, 0.13]\%$) & $1.000$ & $0.125$ \\
+\midrule
+Archived \texttt{ibm\_fez} & $3$ & $52.3\text{--}276.8$ & $4$ ($0.04\%$) & $77$ ($0.77\%$) & $0$ ($0.00\%$) & $4$ ($0.04\%$, $[0.02, 0.10]\%$) & $1.000$ & $0.125$ \\
+Archived \texttt{ibm\_fez} & $5$ & $52.3\text{--}276.8$ & $5$ ($0.05\%$) & $58$ ($0.58\%$) & $0$ ($0.00\%$) & $9$ ($0.09\%$, $[0.05, 0.17]\%$) & $0.125$ & $0.004$ \\
+Archived \texttt{ibm\_fez} & $7$ & $14.2\text{--}276.8$ & $7$ ($0.07\%$) & $38$ ($0.38\%$) & $0$ ($0.00\%$) & $2$ ($0.02\%$, $[0.01, 0.07]\%$) & $0.062$ & $0.500$ \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.92\textwidth]{figures/figure_ibm_multidistance_scaling.png}
+    \caption{Causal 1D repetition-code streaming across $90{,}000$ IBM Heron shots with $95\%$ Wilson confidence intervals. \texttt{RL-MWPM} remains within Poisson parity of Static-MWPM ($p \in [0.062, 1.000]$) while avoiding \textsc{Spitz-Corr}'s $2\text{--}34\times$ finite-sample collapse.}
+    \label{fig:ibm_scaling}
+\end{figure}
+
+Table~\ref{tab:ibm_hardware} and Figure~\ref{fig:ibm_scaling} establish two hardware takeaways and an explicit statistical power boundary:
+\begin{enumerate}
+    \item \textit{Statistical power \& paired McNemar requirements:} Under two-sided $\alpha=0.05$ and $80\%$ power, distinguishing independent LER rates of $4\times 10^{-4}$ vs.\ $2\times 10^{-4}$ requires $N_{\mathrm{indep}} = 117{,}697$ shots per arm. Because decoders act on identical physical shots, paired McNemar power depends on the discordant-pair rate $\psi_d = p_{10} + p_{01}$ and bias $\delta_d = |p_{10} - p_{01}|$ via $N_{\mathrm{McNemar}} \approx \big(z_{\alpha/2}\sqrt{\psi_d} + z_{\beta}\sqrt{\psi_d - \delta_d^2}\big)^2/\delta_d^2$. Across our $10{,}000$-shot hardware runs, discordant counts $(n_{10}, n_{01})$ between Static-MWPM and \texttt{RL-MWPM} range from $(0,0)$ up to $(5,0)$ at archived \texttt{ibm\_fez} $d=7$ ($p = 0.062$), corresponding to $N_{\mathrm{McNemar}} = 15{,}696\text{--}78{,}487$ shots. Thus $10{,}000$ shots establish \textbf{causal streaming stability} ($p \in [0.062, 1.000]$) and avoidance of \textsc{Spitz-Corr}'s finite-sample collapse ($6\text{--}77$ errors), rather than LER superiority.
+    \item \textit{1D vs.\ 2D graph behavior:} On disjoint 1D repetition chains without 2D hyperedge degeneracies, DGR achieves $0\text{--}4$ errors ($p = 0.004$ vs.\ \texttt{RL-MWPM} on archived \texttt{ibm\_fez} $d=5$), whereas on $d=3$ 2D rotated surface codes (Table~\ref{tab:master_benchmark}), regularized deconvolution avoids boundary matching feedback and outperforms DGR ($0.01373$ vs.\ $0.01607$).
+\end{enumerate}
+
+% =========================================================================
+\FloatBarrier
+\section{Discussion and Conclusion}
+\label{sec:discussion}
+% =========================================================================
+
+Our multi-distance investigation demonstrates that decoupling fast C++ MWPM ($0.118\text{--}0.567\ \mu\mathrm{s}/\text{round}$) from an asynchronous $W=250$ space-time outer estimator preserves sub-microsecond inner-loop budgets while tracking localized non-stationary noise without runtime logical labels. Integrating regularized $\ell_1$/Elastic-Net deconvolution over $\mathbf{D}_{\mathrm{ST}}$, genuine two-sided CUSUM filtering, signed deviation estimation, and the $O(N_q)$ \texttt{LocalQuad} controller delivers statistically significant LER reductions over Static-MWPM across $d \in \{3, 5, 7\}$ ($p_{\mathrm{Holm}} \le 2.07\times 10^{-4}$), matches or exceeds per-distance tuned DGR across $d \le 7$ ($p_{\mathrm{Holm}} = 0.1155$), lowers ancilla-readout drift LER from $0.00143$ to $0.00132\text{--}0.00133$, and reduces outer-loop runtime to $0.80\text{--}10.79\ \mathrm{ms}$ with $0.0023\ \mathrm{MB}$ bandit state.
+
+Equally important, our negative and boundary results clarify the exact scientific scope of the framework: paired ablations across both first-order \texttt{LocalQuad} and second-order \texttt{LocalQuad-Cov} confirm that regularized space-time Bayesian estimation drives the primary accuracy gain while \texttt{LocalQuad} provides fast, bounded modulation preserving prior performance; and our $d=9$ experiment demonstrates that scaling compact-$W$ deconvolution to $|V|=720$ detectors requires both scaling window sizes / extreme-value thresholds and compiled C++/FPGA outer execution~\cite{wu2025microblossom,yang2026realtime}. Future work will evaluate larger shot-budget ($>10^5$ shots) controlled-drift hardware experiments directly on native 2D surface-code grids.
+
+\ack{The authors acknowledge access to IBM Quantum Heron processors (\texttt{ibm\_fez} and \texttt{ibm\_kingston}) via the IBM Quantum Platform, and thank the open-source communities maintaining \textsc{Stim}, \textsc{PyMatching}, and \textsc{Qiskit}.}
+
+\funding{This research received no specific external grant from any funding agency in the public, commercial, or not-for-profit sectors.}
+
+\roles{Arjun E Naik: Conceptualization, Methodology, Software, Investigation, Data curation, Formal analysis, Visualization, Writing -- original draft.\par\noindent Jitendra Temburne: Supervision, Conceptualization, Validation, Writing -- review \& editing.}
+
+\data{All package code, unit tests, simulation and hardware-replay scripts, JSON summaries, figure generation code, and raw IBM Quantum syndrome archives are publicly available at \texttt{https://github.com/Arjun-E-Naik/QECRL} (with full reproduction instructions in \texttt{README.md} and \texttt{CITATION.cff}).}
+
+\bibliographystyle{unsrt}
+\bibliography{references}
+
+\end{document}

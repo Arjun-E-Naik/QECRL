@@ -10,11 +10,15 @@ dist/
 *.egg
 .eggs/
 
-# Virtual Environments
+# Virtual Environments & Environment Secrets
 .venv/
 venv/
 ENV/
 env/
+.env
+*.env
+.env.*
+!.env.example
 
 # IDE & Editor files
 .vscode/

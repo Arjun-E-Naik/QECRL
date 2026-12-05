@@ -191,6 +191,68 @@ class SpatialBurstGenerator:
         self.active_burst = None
 
 
+class CorrelatedCrosstalkPatchGenerator:
+    """
+    Regime C (Exact): Localized 2x2 data-qubit crosstalk patch with geometric
+    burst/quiet intervals and elevated two-qubit gate depolarization (p_2Q = 0.020).
+    """
+
+    def __init__(
+        self,
+        active_qubits: List[int],
+        coords: Dict[int, Tuple[float, float]],
+        data_qubits: List[int],
+        p0: float = 0.001,
+        p_burst: float = 0.035,
+        p2q_base: float = 0.002,
+        p2q_burst: float = 0.020,
+        tau_burst: float = 8.0,
+        tau_quiet: float = 12.0,
+        rng: Optional[np.random.Generator] = None,
+    ):
+        self.active_qubits = active_qubits
+        self.num_qubits = len(active_qubits)
+        self.p0 = p0
+        self.p_burst = p_burst
+        self.p2q_base = p2q_base
+        self.p2q_burst = p2q_burst
+        self.gamma_off = 1.0 / max(tau_burst, 1.0)
+        self.gamma_on = 1.0 / max(tau_quiet, 1.0)
+        self.rng = rng if rng is not None else np.random.default_rng()
+
+        q2idx = {q: i for i, q in enumerate(active_qubits)}
+        # Select central 2x2 patch of data qubits on rotated lattice
+        xs = sorted(set(coords[q][0] for q in data_qubits))
+        ys = sorted(set(coords[q][1] for q in data_qubits))
+        mid_x = xs[len(xs) // 2 - 1 : len(xs) // 2 + 1] if len(xs) >= 2 else xs
+        mid_y = ys[len(ys) // 2 - 1 : len(ys) // 2 + 1] if len(ys) >= 2 else ys
+        self.patch_indices = [
+            q2idx[q] for q in data_qubits if coords[q][0] in mid_x and coords[q][1] in mid_y
+        ]
+        self.patch_qubits = [active_qubits[i] for i in self.patch_indices]
+        self.active = False
+
+    def step(self) -> Tuple[np.ndarray, np.ndarray]:
+        r = self.rng.uniform(0.0, 1.0)
+        if not self.active and r < self.gamma_on:
+            self.active = True
+        elif self.active and r < self.gamma_off:
+            self.active = False
+
+        p1q = np.full(self.num_qubits, self.p0, dtype=np.float64)
+        p2q = np.full(self.num_qubits, self.p2q_base, dtype=np.float64)
+        if self.active:
+            for idx in self.patch_indices:
+                p1q[idx] = self.p_burst
+                p2q[idx] = self.p2q_burst
+        return p1q, p2q
+
+    def reset(self, rng: Optional[np.random.Generator] = None):
+        if rng is not None:
+            self.rng = rng
+        self.active = False
+
+
 class NonStationaryNoiseEngine:
     """
     Unified Non-Stationary Noise Engine.
@@ -243,12 +305,26 @@ class NonStationaryNoiseEngine:
             rng=self.rng,
         )
         self.burst_gen = SpatialBurstGenerator(self.active_qubits, self.coords, burst_prob=0.04, surge_factor=25.0, rng=self.rng)
+        self.crosstalk_gen = CorrelatedCrosstalkPatchGenerator(
+            self.active_qubits,
+            self.coords,
+            self.data_qubits,
+            p0=p0,
+            p_burst=0.035,
+            p2q_base=0.002,
+            p2q_burst=0.020,
+            tau_burst=8.0,
+            tau_quiet=12.0,
+            rng=self.rng,
+        )
 
         self.current_p_vec = np.full(self.num_qubits, p0, dtype=np.float64)
+        self.current_p2q_vec: Optional[np.ndarray] = None
         self.step_idx = 0
         self.history: List[np.ndarray] = []
 
     def step(self) -> np.ndarray:
+        self.current_p2q_vec = None
         if self.regime == "thermal":
             p = self.thermal_gen.step()
         elif self.regime == "tls":
@@ -256,6 +332,9 @@ class NonStationaryNoiseEngine:
         elif self.regime == "burst":
             mult = self.burst_gen.step()
             p = np.clip(self.p0 * mult, self.p_min, self.p_max)
+        elif self.regime == "crosstalk":
+            p, p2q = self.crosstalk_gen.step()
+            self.current_p2q_vec = p2q
         elif self.regime == "all":
             p_therm = self.thermal_gen.step()
             tls_vec = self.tls_gen.step()
@@ -273,12 +352,17 @@ class NonStationaryNoiseEngine:
     def get_p_vec(self) -> np.ndarray:
         return self.current_p_vec
 
+    def get_p2q_vec(self) -> Optional[np.ndarray]:
+        return self.current_p2q_vec
+
     def reset(self, seed: Optional[int] = None):
         if seed is not None:
             self.rng = np.random.default_rng(seed)
         self.thermal_gen.reset(rng=self.rng)
         self.tls_gen.reset(rng=self.rng)
         self.burst_gen.reset(rng=self.rng)
+        self.crosstalk_gen.reset(rng=self.rng)
         self.current_p_vec = np.full(self.num_qubits, self.p0, dtype=np.float64)
+        self.current_p2q_vec = None
         self.step_idx = 0
         self.history.clear()

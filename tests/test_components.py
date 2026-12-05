@@ -10,7 +10,7 @@ import pymatching
 from qecrl.utils.stim_circuits import get_surface_code_layout, build_per_qubit_surface_code
 from qecrl.decoders.graph_updater import DynamicDEMUpdater
 from qecrl.features.syndrome_features import SyndromeFeatureExtractor
-from qecrl.agents.linucb_bandit import LinUCBBanditAgent
+from qecrl.agents.linucb_bandit import LinUCBBanditAgent, LocalQuadraticBanditAgent
 
 
 class TestComponentsUnit(unittest.TestCase):
@@ -52,10 +52,36 @@ class TestComponentsUnit(unittest.TestCase):
         self.assertIsInstance(matcher, pymatching.Matching)
         self.assertEqual(matcher.num_detectors, self.dem.num_detectors)
 
-        # Check proxy reward calculation
+        # Check proxy reward calculation does NOT mutate EMA state
+        ema_before = updater.ema_rates.copy()
         reward = updater.compute_self_supervised_reward(firing_rates, action)
         self.assertIsInstance(reward, float)
         self.assertFalse(np.isnan(reward))
+        np.testing.assert_array_equal(ema_before, updater.ema_rates)
+
+        # Verify +45% rl_gain reachability and mutual_coherence calculation
+        self.assertGreater(updater.mutual_coherence, 0.5)
+        self.assertGreater(len(updater.timelike_edge_indices), 0)
+
+        # Verify step_window confidence gating (hold when excess ~ 0)
+        updater.reset()
+        quiet_syn = np.zeros((50, self.dem.num_detectors), dtype=np.uint8)
+        _, _, status_hold = updater.step_window(quiet_syn, action)
+        self.assertEqual(status_hold, "hold")
+        self.assertEqual(updater.hold_count, 1)
+
+        # Verify step_window update with syndromes
+        _, _, status_upd = updater.step_window(syndromes, action)
+        self.assertEqual(status_upd, "updated")
+
+    def test_rec_mwpm_decoder(self):
+        from qecrl.decoders.classical_adaptive import RecMWPMDecoder
+        rec = RecMWPMDecoder(nominal_circuit=self.nominal_circuit)
+        syndromes, _ = self.nominal_circuit.compile_detector_sampler().sample(
+            shots=30, separate_observables=True
+        )
+        preds = rec.decode_batch(syndromes)
+        self.assertEqual(preds.shape, (30, 1))
 
     def test_syndrome_feature_extractor(self):
         updater = DynamicDEMUpdater(
@@ -94,6 +120,74 @@ class TestComponentsUnit(unittest.TestCase):
         # Check action after update remains bounded
         new_action = agent.predict(context, deterministic=True)
         self.assertEqual(new_action.shape, (action_dim,))
+        # Verify reset preserves ridge_lambda
+        agent.reset()
+        self.assertAlmostEqual(float(agent.A_inv[0, 0, 0]), 1.0 / agent.ridge_lambda, places=6)
+
+    def test_upgraded_solvers_spacetime_twosided_and_local_bandit(self):
+        # Test regularized solvers + space_time + two_sided + cusum
+        for solver in ("nnls", "l1_nnls", "elastic_net", "nn_sbl"):
+            upd = DynamicDEMUpdater(
+                distance=self.distance,
+                nominal_circuit=self.nominal_circuit,
+                p0=0.001,
+                w_min=2.85,
+                solver=solver,
+                space_time=True,
+                two_sided=True,
+                filter_mode="cusum",
+            )
+            p_drift = np.copy(self.nominal_p)
+            p_drift[0] = 0.035
+            p_drift[-1] = 0.030  # ancilla drift
+            drift_c = build_per_qubit_surface_code(
+                distance=self.distance, rounds=self.distance, p_vec=p_drift
+            )
+            syn, _ = drift_c.compile_detector_sampler(seed=7).sample(
+                shots=250, separate_observables=True
+            )
+            rates = np.mean(syn, axis=0)
+            p_hat, alpha_est, _ = upd.deconvolve_defect_probabilities(rates, advance_filter=True)
+            self.assertEqual(p_hat.shape, (self.num_qubits,))
+            self.assertTrue(np.all(p_hat >= upd.p_min))
+            self.assertTrue(np.all(p_hat <= upd.p_max))
+
+            ctx_loc = upd.extract_local_contexts(syn, p_hat, alpha_est)
+            self.assertEqual(ctx_loc.shape, (self.num_qubits, 10))
+            self.assertFalse(np.isnan(ctx_loc).any())
+
+            bandit = LocalQuadraticBanditAgent(
+                local_dim=10, qubit_roles=upd.qubit_roles, seed=123
+            )
+            amask = alpha_est > upd.alpha_threshold
+            act = bandit.predict(ctx_loc, active_mask=amask, deterministic=False)
+            self.assertEqual(act.shape, (self.num_qubits,))
+            rew_loc = upd.compute_local_rewards(rates, act, alpha_est)
+            self.assertEqual(rew_loc.shape, (self.num_qubits,))
+            rew_cov = upd.compute_local_rewards(
+                rates, act, alpha_est, reward_mode="cov_hybrid", syndromes=syn, p_hat=p_hat
+            )
+            self.assertEqual(rew_cov.shape, (self.num_qubits,))
+            self.assertFalse(np.isnan(rew_cov).any())
+            kappa_exact = upd.compute_local_curvature(alpha_est)
+            self.assertEqual(kappa_exact.shape, (self.num_qubits,))
+            self.assertTrue(np.all(kappa_exact >= 0.0))
+            rsv = upd.compute_conic_rsv(alpha_est > upd.alpha_threshold, n_dirs=5)
+            self.assertGreaterEqual(rsv, 0.0)
+            bandit.update(ctx_loc, act, rew_loc, active_mask=amask)
+
+        # Synthetic learning check for LocalQuadraticBanditAgent: true slope theta=[0.9, 0, ...]
+        roles = np.zeros(8, dtype=np.int32)
+        lb = LocalQuadraticBanditAgent(local_dim=4, qubit_roles=roles, alpha=0.3, kappa=1.5, ridge_lambda=1.0, seed=42)
+        Z_test = np.zeros((8, 4))
+        Z_test[:, 0] = 1.0
+        for _ in range(40):
+            a = lb.predict(Z_test, deterministic=False)
+            r = 0.9 * a - 0.5 * 1.5 * (a ** 2)
+            lb.update(Z_test, a, r)
+        a_final = lb.predict(Z_test, deterministic=True)
+        # Optimal action is 0.9 / 1.5 = 0.6
+        self.assertGreater(float(np.mean(a_final)), 0.35)
 
 
 if __name__ == "__main__":

@@ -1,0 +1,24 @@
+{
+  "thermal": {
+    "pearson_r": 0.0,
+    "pearson_p": 1.0,
+    "spearman_rho": 0.0,
+    "spearman_p": 1.0,
+    "n": 120,
+    "note": "constant/below threshold"
+  },
+  "tls": {
+    "pearson_r": 0.38210235127322567,
+    "pearson_p": 1.6586690547629963e-05,
+    "spearman_rho": 0.3447970425870718,
+    "spearman_p": 0.000115031407810257,
+    "n": 120
+  },
+  "crosstalk": {
+    "pearson_r": 0.40931463345941754,
+    "pearson_p": 3.45196302613806e-06,
+    "spearman_rho": 0.48876058988444565,
+    "spearman_p": 1.4812338878486564e-08,
+    "n": 120
+  }
+}

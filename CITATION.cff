@@ -1,10 +1,14 @@
 cff-version: 1.2.0
 message: "If you use this software or manuscript in your research, please cite it as below."
-title: "Adaptive Reinforcement Learning-Guided Detector Error Model Reweighting for Real-Time Non-Stationary Surface Code Decoding"
+title: "Adaptive Space-Time Detector-Error-Model Reweighting for Non-Stationary Surface Code Decoding"
 authors:
   - family-names: "Naik"
     given-names: "Arjun E"
     email: "bt24csd005@iiitn.ac.in"
+    affiliation: "Indian Institute of Information Technology, Nagpur"
+  - family-names: "Temburne"
+    given-names: "Jitendra"
+    email: "jvt.iiitngp@gmail.com"
     affiliation: "Indian Institute of Information Technology, Nagpur"
 year: 2026
 url: "https://github.com/Arjun-E-Naik/QECRL"
@@ -15,6 +19,10 @@ preferred-citation:
       given-names: "Arjun E"
       email: "bt24csd005@iiitn.ac.in"
       affiliation: "Indian Institute of Information Technology, Nagpur"
-  title: "Adaptive Reinforcement Learning-Guided Detector Error Model Reweighting for Real-Time Non-Stationary Surface Code Decoding"
-  journal: "arXiv preprint"
+    - family-names: "Temburne"
+      given-names: "Jitendra"
+      email: "jvt.iiitngp@gmail.com"
+      affiliation: "Indian Institute of Information Technology, Nagpur"
+  title: "Adaptive Space-Time Detector-Error-Model Reweighting for Non-Stationary Surface Code Decoding"
+  journal: "Quantum Science and Technology (Preprint)"
   year: 2026

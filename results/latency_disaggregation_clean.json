@@ -1,0 +1,29 @@
+{
+  "3": {
+    "num_detectors": 24,
+    "num_edges": 48,
+    "feature_dim": 80,
+    "t_fe_ms": 0.04316099999414291,
+    "t_updater_incl_py_rebuild_ms": 0.3040010000040638,
+    "t_bandit_ms": 0.43661100000463193,
+    "total_python_outer_ms": 0.7837730000028387
+  },
+  "5": {
+    "num_detectors": 120,
+    "num_edges": 147,
+    "feature_dim": 357,
+    "t_fe_ms": 0.09018900000228314,
+    "t_updater_incl_py_rebuild_ms": 0.7381449999957113,
+    "t_bandit_ms": 22.616100999985065,
+    "total_python_outer_ms": 23.44443499998306
+  },
+  "7": {
+    "num_detectors": 336,
+    "num_edges": 298,
+    "feature_dim": 922,
+    "t_fe_ms": 0.19900899998901878,
+    "t_updater_incl_py_rebuild_ms": 2.88571499999307,
+    "t_bandit_ms": 641.3258140000107,
+    "total_python_outer_ms": 644.4105379999928
+  }
+}

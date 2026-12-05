@@ -1,0 +1,166 @@
+"""
+Automated Verification Script: Manuscript vs. Verified JSON Outputs & IOP QST Compliance
+=======================================================================================
+Checks:
+  1. Abstract word count <= 300, single paragraph, zero \cite / \ref / \eqref.
+  2. Zero broken escape sequences, stray Markdown tokens, or outdated v2/v3 labels.
+  3. Exact numerical consistency between LaTeX tables/text and QECRL/results/*.json.
+  4. Synchronization check between main.tex and manuscript.tex.
+"""
+
+from __future__ import annotations
+import json
+import re
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+PAPER_DIR = ROOT / "paper"
+RES_DIR = ROOT / "results"
+
+
+def check_sync(main_text: str, manu_text: str):
+    assert main_text == manu_text, "main.tex and manuscript.tex are out of sync!"
+    print("[OK] main.tex and manuscript.tex are identical.")
+
+
+def check_abstract(tex: str):
+    m = re.search(r"\\begin\{abstract\}(.*?)\\end\{abstract\}", tex, re.S)
+    assert m, "Missing abstract environment!"
+    abs_raw = m.group(1).strip()
+    assert "\\cite" not in abs_raw, "Citation found inside abstract (forbidden by IOP)!"
+    assert "\\ref" not in abs_raw and "\\eqref" not in abs_raw, "Cross-reference found inside abstract (forbidden by IOP)!"
+    assert "\n\n" not in abs_raw, "Multiple paragraphs found inside abstract!"
+    plain = re.sub(r"\$[^$]*\$", " NUM ", abs_raw)
+    plain = re.sub(r"\\[a-zA-Z]+\{([^}]*)\}", r"\1", plain)
+    plain = re.sub(r"[{}\\]", " ", plain)
+    words = [w for w in plain.split() if w.strip()]
+    print(f"[OK] Abstract check: {len(words)} words (limit <= 300), single paragraph, 0 citations/refs.")
+    assert len(words) <= 300, f"Abstract exceeds 300 words ({len(words)})!"
+
+
+def check_iop_structure(tex: str):
+    required = [
+        r"\documentclass[12pt]{iopjournal}",
+        r"\articletype{Paper}",
+        r"\usepackage{placeins}",
+        r"\FloatBarrier",
+        r"\begin{proposition}",
+        r"Arjun E Naik",
+        r"Jitendra Temburne",
+        r"jvt.iiitngp@gmail.com",
+        r"\ack{",
+        r"\funding{",
+        r"\roles{Arjun E Naik:",
+        r"\data{",
+    ]
+    for token in required:
+        assert token in tex, f"Missing mandatory IOP command: {token}"
+    for bad in ["\x08", "\x0c", "\\n ", "\\t ext", "\\f rac", "\\r ef", "**", "*pure*", "`", "Existing v2", "prior v2", "v3 architecture"]:
+        assert bad not in tex, f"Suspicious broken escape, stray Markdown, or outdated version token found: {repr(bad)}"
+    print("[OK] Mandatory IOP QST structure commands present; zero broken escapes or old-version labels.")
+
+
+def check_refs_and_cites(tex: str, bib_text: str):
+    labels = set(re.findall(r"\\label\{([^}]+)\}", tex))
+    refs = set(re.findall(r"\\(?:eq)?ref\{([^}]+)\}", tex))
+    missing_refs = refs - labels
+    assert not missing_refs, f"Undefined LaTeX labels referenced: {missing_refs}"
+
+    bib_keys = set(re.findall(r"@\w+\{([^,]+),", bib_text))
+    cite_blocks = re.findall(r"\\cite\{([^}]+)\}", tex)
+    cited = set()
+    for blk in cite_blocks:
+        for k in blk.split(","):
+            cited.add(k.strip())
+    missing_cites = cited - bib_keys
+    assert not missing_cites, f"Undefined BibTeX keys cited: {missing_cites}"
+
+    figs = re.findall(r"\\includegraphics(?:\[[^\]]*\])?\{([^}]+)\}", tex)
+    for fig in figs:
+        fp = PAPER_DIR / fig
+        assert fp.is_file(), f"Referenced figure missing: {fp}"
+    print(f"[OK] All {len(refs)} \\ref targets, {len(cited)} citations, and {len(figs)} figure files verified.")
+
+
+def check_numbers_against_json(tex: str):
+    checks = []
+
+    # 1. Master benchmark N=30 Table 2 exact checks (d=3,5,7)
+    mb = json.loads((RES_DIR / "master_benchmark_n30.json").read_text())
+    by_dm = {(r["distance"], r["model"]): r for r in mb}
+    for d in (3, 5, 7):
+        for m in (
+            "Static-MWPM",
+            "DGR (Tuned)",
+            "Spitz-Corr (Tuned)",
+            "EMA-Heuristic (Tuned)",
+            "Prior-Only (No RL)",
+            "RL-MWPM (LocalQuad)",
+            "Oracle-MWPM",
+        ):
+            r = by_dm[(d, m)]
+            s_ler = f"{r['mean_ler']:.5f}"
+            assert s_ler in tex, f"Missing exact N=30 master LER {s_ler} for d={d}, {m}"
+            checks.append(s_ler)
+
+    # 2. d=9 LER exact error counts & means
+    d9 = json.loads((RES_DIR / "master_d9_n20.json").read_text())
+    for row in d9:
+        s_ler = f"{row['mean_ler']:.5f}"
+        err_tok = f"{row['logical_errors']}/5\\mathrm{{M}}"
+        assert s_ler in tex and err_tok in tex, f"Missing d=9 LER/count ({s_ler}, {err_tok}) for {row['model']}"
+        checks.append(s_ler)
+
+    # 3. Scalability Table 3
+    nn = json.loads((RES_DIR / "nnls_recovery_and_scalability.json").read_text())
+    for d in ("3", "5", "7", "9"):
+        val = f"{nn['scalability'][d]['upgraded_total_ms']:.2f}"
+        assert val in tex, f"Missing RL-MWPM outer latency {val} ms for d={d}"
+        checks.append(val)
+
+    # 4. Option B LocalQuad-Cov Table 5
+    ob = json.loads((RES_DIR / "option_b_localquad_cov_n30.json").read_text())
+    for exp in ob["experiments"]:
+        tok = f"{exp['summary']['RL-MWPM (LocalQuad-Cov, 2nd-Order)']['mean_ler']:.5f}"
+        assert tok in tex, f"Missing Option B LocalQuad-Cov LER {tok} for {exp['regime']}"
+        checks.append(tok)
+
+    # 5. Ancilla drift N=15 & Two-sided N=20
+    anc = json.loads((RES_DIR / "ancilla_drift_n15.json").read_text())
+    for row in anc["summary"]:
+        tok = f"{row['mean_ler']:.5f}"
+        assert tok in tex, f"Missing ancilla N=15 LER {tok} for {row['model']}"
+        checks.append(tok)
+
+    ts = json.loads((RES_DIR / "two_sided_and_inhomogeneous_n20.json").read_text())
+    for tok in (f"{ts['mean_phat_rmse_onesided']:.5f}", f"{ts['mean_phat_rmse_twosided']:.5f}"):
+        assert tok in tex, f"Missing two-sided RMSE {tok}"
+        checks.append(tok)
+
+    # 6. Hardware revision 90k shots exact error counts & independent power bound
+    hw = json.loads((RES_DIR / "hardware_revision_summary.json").read_text())
+    for row in hw:
+        n_new = str(row["decoders"]["RL-MWPM (LocalQuad)"]["errors"])
+        assert f"${n_new}$" in tex, f"Missing hardware error count {n_new} for {row['tag']} d={row['distance']}"
+        checks.append(n_new)
+    n_indep = hw[0]["decoders"]["RL-MWPM (LocalQuad)"]["power_analysis"]["n_indep_per_arm_4e4_vs_2e4"]
+    assert f"{n_indep:,}".replace(",", "{,}") in tex, f"Missing independent power sample size {n_indep}"
+
+    print(f"[OK] Verified {len(checks)} exact JSON-derived numbers present in manuscript.")
+
+
+def main():
+    main_tex = (PAPER_DIR / "main.tex").read_text(encoding="utf-8")
+    manu_tex = (PAPER_DIR / "manuscript.tex").read_text(encoding="utf-8")
+    bib_text = (PAPER_DIR / "references.bib").read_text(encoding="utf-8")
+
+    check_sync(main_tex, manu_tex)
+    check_abstract(main_tex)
+    check_iop_structure(main_tex)
+    check_refs_and_cites(main_tex, bib_text)
+    check_numbers_against_json(main_tex)
+    print("[PASS] All paper consistency and IOP QST compliance checks succeeded.")
+
+
+if __name__ == "__main__":
+    main()

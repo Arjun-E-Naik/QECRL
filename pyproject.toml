@@ -48,3 +48,7 @@ dev = [
 [tool.setuptools.packages.find]
 where = ["."]
 include = ["qecrl*"]
+
+[tool.pyrefly]
+python-interpreter-path = "C:/Users/arjun/AppData/Local/Programs/Python/Python311/python.exe"
+

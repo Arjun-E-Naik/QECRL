@@ -1,0 +1,7 @@
+{
+  "mean_static_ler": 0.0013226666666666664,
+  "mean_rl_ler": 0.0019333333333333333,
+  "mean_oracle_ler": 0.0011146666666666666,
+  "eta_adapt_percent": -293.58974358974393,
+  "median_max_data_alpha": 1.35
+}

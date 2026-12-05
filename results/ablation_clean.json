@@ -1,0 +1,130 @@
+[
+  {
+    "distance": 3,
+    "configuration": "1. Static-MWPM (Baseline)",
+    "mean_ler": 0.014284999999999997,
+    "std_ler": 0.007328585205284245,
+    "sem_ler": 0.0023175021275310863,
+    "eta_adapt_percent": 0.0
+  },
+  {
+    "distance": 3,
+    "configuration": "2. CUSUM-EMA + Binary Pi (No NNLS)",
+    "mean_ler": 0.013897000000000001,
+    "std_ler": 0.007662609143685256,
+    "sem_ler": 0.002423129771367784,
+    "eta_adapt_percent": 7.911908646003182
+  },
+  {
+    "distance": 3,
+    "configuration": "3. NNLS + Binary Pi + CUSUM-EMA",
+    "mean_ler": 0.012874999999999998,
+    "std_ler": 0.0057054812826497535,
+    "sem_ler": 0.0018042316000632145,
+    "eta_adapt_percent": 28.752039151712893
+  },
+  {
+    "distance": 3,
+    "configuration": "4. NNLS + Pi_cont + Bayesian Prior (No RL)",
+    "mean_ler": 0.012569999999999998,
+    "std_ler": 0.005787096758210363,
+    "sem_ler": 0.001830040679572148,
+    "eta_adapt_percent": 34.97145187601958
+  },
+  {
+    "distance": 3,
+    "configuration": "DGR (Wang et al., 2024)",
+    "mean_ler": 0.018721,
+    "std_ler": 0.015079250239245246,
+    "sem_ler": 0.004768477616365393,
+    "eta_adapt_percent": -90.4567699836869
+  },
+  {
+    "distance": 3,
+    "configuration": "5. RL-MWPM (Proxy Reward, Ours)",
+    "mean_ler": 0.012931999999999999,
+    "std_ler": 0.006238154641665541,
+    "sem_ler": 0.001972677706401462,
+    "eta_adapt_percent": 27.589722675367018
+  },
+  {
+    "distance": 3,
+    "configuration": "6. RL-MWPM (Sparse Binary-LER)",
+    "mean_ler": 0.012875999999999999,
+    "std_ler": 0.006154397163365755,
+    "sem_ler": 0.001946191266151517,
+    "eta_adapt_percent": 28.731647634583997
+  },
+  {
+    "distance": 3,
+    "configuration": "Oracle-MWPM",
+    "mean_ler": 0.009380999999999999,
+    "std_ler": 0.004402439853838627,
+    "sem_ler": 0.0013921737200028833,
+    "eta_adapt_percent": 100.0
+  },
+  {
+    "distance": 5,
+    "configuration": "1. Static-MWPM (Baseline)",
+    "mean_ler": 0.0035540000000000003,
+    "std_ler": 0.0020067009963840874,
+    "sem_ler": 0.0006345745731503027,
+    "eta_adapt_percent": 0.0
+  },
+  {
+    "distance": 5,
+    "configuration": "2. CUSUM-EMA + Binary Pi (No NNLS)",
+    "mean_ler": 0.0023160000000000004,
+    "std_ler": 0.002252130842853792,
+    "sem_ler": 0.0007121863052132729,
+    "eta_adapt_percent": 78.30487033523087
+  },
+  {
+    "distance": 5,
+    "configuration": "3. NNLS + Binary Pi + CUSUM-EMA",
+    "mean_ler": 0.0024660000000000003,
+    "std_ler": 0.0024856038837004313,
+    "sem_ler": 0.0007860169633453636,
+    "eta_adapt_percent": 68.81720430107528
+  },
+  {
+    "distance": 5,
+    "configuration": "4. NNLS + Pi_cont + Bayesian Prior (No RL)",
+    "mean_ler": 0.0022630000000000003,
+    "std_ler": 0.002228811591658458,
+    "sem_ler": 0.000704812110502587,
+    "eta_adapt_percent": 81.65717900063252
+  },
+  {
+    "distance": 5,
+    "configuration": "DGR (Wang et al., 2024)",
+    "mean_ler": 0.002127,
+    "std_ler": 0.0018262107095172657,
+    "sem_ler": 0.0005774985329466694,
+    "eta_adapt_percent": 90.25932953826694
+  },
+  {
+    "distance": 5,
+    "configuration": "5. RL-MWPM (Proxy Reward, Ours)",
+    "mean_ler": 0.0022949999999999997,
+    "std_ler": 0.002291565452310325,
+    "sem_ler": 0.0007246566236654587,
+    "eta_adapt_percent": 79.63314358001269
+  },
+  {
+    "distance": 5,
+    "configuration": "6. RL-MWPM (Sparse Binary-LER)",
+    "mean_ler": 0.0022849999999999997,
+    "std_ler": 0.002277563269032157,
+    "sem_ler": 0.0007202287445280454,
+    "eta_adapt_percent": 80.2656546489564
+  },
+  {
+    "distance": 5,
+    "configuration": "Oracle-MWPM",
+    "mean_ler": 0.0019730000000000004,
+    "std_ler": 0.001865130618005673,
+    "sem_ler": 0.0005898060886615382,
+    "eta_adapt_percent": 100.0
+  }
+]

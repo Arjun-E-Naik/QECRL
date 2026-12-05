@@ -1,0 +1,3 @@
+$pdflatex = 'pdflatex -synctex=1 -interaction=nonstopmode %O %S';
+$max_repeat = 4;
+$bibtex_use = 2;

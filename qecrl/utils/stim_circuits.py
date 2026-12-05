@@ -9,7 +9,7 @@ Compatible with Stim v1.14+ and PyMatching v2.4+.
 """
 
 from __future__ import annotations
-from typing import Dict, List, Tuple
+from typing import Dict, List, Tuple, Optional
 import numpy as np
 import stim
 
@@ -49,6 +49,7 @@ def build_per_qubit_surface_code(
     p_vec: np.ndarray,
     basis: str = "Z",
     flatten: bool = False,
+    p2q_vec: Optional[np.ndarray] = None,
 ) -> stim.Circuit:
     """
     Build a rotated surface code Stim circuit where each physical qubit q
@@ -121,9 +122,12 @@ def build_per_qubit_surface_code(
             for k in range(0, len(targets), 2):
                 q1 = targets[k].value
                 q2 = targets[k + 1].value
-                p1 = float(p_vec[q2idx[q1]])
-                p2 = float(p_vec[q2idx[q2]])
-                p12 = max(p1, p2)
+                if p2q_vec is not None:
+                    p12 = float(max(p2q_vec[q2idx[q1]], p2q_vec[q2idx[q2]]))
+                else:
+                    p1 = float(p_vec[q2idx[q1]])
+                    p2 = float(p_vec[q2idx[q2]])
+                    p12 = max(p1, p2)
                 if p12 > 0:
                     noisy_circuit.append("DEPOLARIZE2", [q1, q2], p12)
 

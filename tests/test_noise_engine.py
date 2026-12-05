@@ -88,6 +88,20 @@ def test_unified_noise_engine():
     assert len(engine.history) == 30
 
 
+def test_crosstalk_regime():
+    engine = NonStationaryNoiseEngine(distance=5, regime="crosstalk", p0=0.001, seed=42)
+    saw_active = False
+    for _ in range(40):
+        p1q = engine.step()
+        p2q = engine.get_p2q_vec()
+        assert p1q.shape == (49,)
+        assert p2q is not None and p2q.shape == (49,)
+        if np.any(p1q > 0.01):
+            saw_active = True
+            assert np.any(p2q >= 0.019)
+    assert saw_active
+
+
 class TestNoiseEngineUnit(unittest.TestCase):
     def test_surface_code_layout(self):
         test_surface_code_layout()
@@ -106,6 +120,9 @@ class TestNoiseEngineUnit(unittest.TestCase):
 
     def test_unified_noise_engine(self):
         test_unified_noise_engine()
+
+    def test_crosstalk_regime(self):
+        test_crosstalk_regime()
 
 
 if __name__ == "__main__":

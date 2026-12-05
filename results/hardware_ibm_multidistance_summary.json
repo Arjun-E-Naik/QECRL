@@ -1,0 +1,65 @@
+{
+  "3": {
+    "distance": 3,
+    "backend": "ibm_fez",
+    "physical_chain": [
+      0,
+      1,
+      2,
+      3,
+      16
+    ],
+    "mean_static_ler": 0.0004,
+    "mean_spitz_ler": 0.0029000000000000002,
+    "mean_dgr_ler": 0.0004,
+    "mean_rl_ler": 0.0004,
+    "error_reduction_vs_static_pct": 0.0,
+    "error_reduction_vs_dgr_pct": 0.0
+  },
+  "5": {
+    "distance": 5,
+    "backend": "ibm_fez",
+    "physical_chain": [
+      0,
+      1,
+      2,
+      3,
+      16,
+      23,
+      24,
+      25,
+      37
+    ],
+    "mean_static_ler": 0.0001,
+    "mean_spitz_ler": 0.0034000000000000002,
+    "mean_dgr_ler": 0.0,
+    "mean_rl_ler": 0.00030000000000000003,
+    "error_reduction_vs_static_pct": -200.00000000000006,
+    "error_reduction_vs_dgr_pct": -3000.0
+  },
+  "7": {
+    "distance": 7,
+    "backend": "ibm_fez",
+    "physical_chain": [
+      0,
+      1,
+      2,
+      3,
+      16,
+      23,
+      24,
+      25,
+      37,
+      45,
+      46,
+      47,
+      57
+    ],
+    "mean_static_ler": 0.0001,
+    "mean_spitz_ler": 0.0021999999999999997,
+    "mean_dgr_ler": 0.0,
+    "mean_rl_ler": 0.0001,
+    "error_reduction_vs_static_pct": 0.0,
+    "error_reduction_vs_dgr_pct": -1000.0
+  }
+}

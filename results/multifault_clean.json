@@ -1,0 +1,12 @@
+{
+  "mutual_coherence_by_distance": {
+    "3": 0.9694977628820853,
+    "5": 0.9555710702920366,
+    "7": 0.9347943917029351
+  },
+  "single_defect_continuous_mae": 0.007100411545701411,
+  "pair_mae_capped": 0.007996758976470722,
+  "pair_max_undercorrection": 0.7150768317738403,
+  "rl_max_compensation_units": 1.6779154267352736,
+  "coverage_ratio": 2.346482716511718
+}
