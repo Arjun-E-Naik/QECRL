@@ -113,8 +113,14 @@ def check_numbers_against_json(tex: str):
         assert s_ler in tex and err_tok in tex, f"Missing d=9 LER/count ({s_ler}, {err_tok}) for {row['model']}"
         checks.append(s_ler)
 
-    # 3. Scalability Table 3
+    # 3. Support recovery Table 1 & Scalability Table 3
     nn = json.loads((RES_DIR / "nnls_recovery_and_scalability.json").read_text())
+    for k in ("2", "3"):
+        for s in ("nnls", "l1_nnls", "elastic_net", "nn_sbl"):
+            row = nn["support_recovery"]["by_k_d5_W250"][k][s]
+            tok = f"{row['solve_ms']:.2f}"
+            assert tok in tex, f"Missing Table 1 solve_ms {tok} for k={k}, {s}"
+            checks.append(tok)
     for d in ("3", "5", "7", "9"):
         val = f"{nn['scalability'][d]['upgraded_total_ms']:.2f}"
         assert val in tex, f"Missing RL-MWPM outer latency {val} ms for d={d}"

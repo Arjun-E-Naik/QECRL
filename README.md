@@ -12,7 +12,7 @@ Official implementation and strict-causal benchmark suite for **"Adaptive Space-
 
 **RL-MWPM** decouples real-time surface-code decoding across two timescales without runtime logical labels:
 
-1. **Inner Loop (`C++` PyMatching v2):** Executes per-shot matching in **`0.118–0.333 µs/round`** across $d \in \{3,5,7\}$ and **`0.567 µs/round`** at $d=9$, inside the $1.0\ \mu\mathrm{s}$ superconducting cycle budget.
+1. **Inner Loop (`C++` PyMatching v2):** Executes per-shot matching in **`0.118–0.333 µs/round`** across $d \in \{3,5,7\}$ and **`0.567 µs/round`** at $d=9$, inside a $1.0\ \mu\mathrm{s}$ reference round budget.
 2. **Outer Loop (Asynchronous Space-Time Controller):** Processes compact **$W = 250$-shot** telemetry windows via:
    - **Two-Sided CUSUM Change-Point Filter** ($k_c=0.8, h_c=4.5$);
    - **Regularized Parity-Linearized Space-Time Deconvolution** ($\ell_1$ / Elastic-Net NNLS over joint data + ancilla dictionary $\mathbf{D}_{\mathrm{ST}}$) with **two-sided signed deviation estimation**;
@@ -27,8 +27,8 @@ Official implementation and strict-causal benchmark suite for **"Adaptive Space-
   - **$d=3$ (`N=30`):** `RL-MWPM` `0.01373` vs `Static-MWPM` `0.01642` (`p_Holm = 2.83e-5`), `Tuned DGR` `0.01607` (`p_raw = 0.0385`, `p_Holm = 0.1155`), `Prior-Only (No RL)` `0.01371` (`p_Holm = 0.840`), `Oracle-MWPM` `0.01130`.
   - **$d=5$ (`N=30`):** `RL-MWPM` `0.00271` vs `Static-MWPM` `0.00381` (`p_Holm = 1.89e-6`), `Tuned DGR` `0.00256` (`p_Holm = 0.1155`), `Prior-Only (No RL)` `0.00270` (`p_Holm = 0.163`), `Oracle-MWPM` `0.00211`.
   - **$d=7$ (`N=30`):** `RL-MWPM` `0.00040` vs `Static-MWPM` `0.00059` (`p_Holm = 2.07e-4`), `Tuned DGR` `0.00034` (`p_Holm = 0.1155`), `Prior-Only (No RL)` `0.00040` (`p_Holm = 0.339`), `Oracle-MWPM` `0.00025`.
-  - **$d=9$ (`N=20`, 5M shots/decoder):** `Static-MWPM` `916/5M` (`0.000183`), `Tuned DGR` `592/5M` (`0.000118`), `RL-MWPM` `945/5M` (`0.000189`), `Oracle-MWPM` `421/5M` (`0.000084`), identifying the $|V|/W$ variance boundary at fixed $W=250$.
-- **Outer-Loop Scalability (`results/nnls_recovery_and_scalability.json`):** `0.80 ms` ($d=3$), `1.17 ms` ($d=5$), `4.50 ms` ($d=7$), `10.79 ms` ($d=9$), with `<0.28 ms` bandit update and `0.0023 MB` state.
+  - **$d=9$ (`N=20`, 5M shots/decoder):** `Static-MWPM` `916/5M` (`0.000183`), `Tuned DGR` `592/5M` (`0.000118`), `RL-MWPM` `945/5M` (`0.000189`), `Oracle-MWPM` `421/5M` (`0.000084`), identifying the $|V|/W$ scaling boundary at fixed $W=250$ (`55.6%` empirical nominal false-reset rate; `62.8%` i.i.d. Gaussian approximation).
+- **Outer-Loop Scalability (`results/nnls_recovery_and_scalability.json`):** Isolated active-window microbenchmark `0.80 ms` ($d=3$), `1.17 ms` ($d=5$), `4.50 ms` ($d=7$), `10.79 ms` ($d=9$; `14.64 ms` inline in Table 2), with `<0.28 ms` bandit update and `0.0023 MB` state.
 - **Controlled Option B `LocalQuad-Cov` (`results/option_b_localquad_cov_n30.json`):** `LocalQuad-Cov` matches `Prior-Only (No RL)` statistically across Regime C crosstalk (`0.00020` vs `0.00021`, `p_Holm = 0.249`), uncalibrated inhomogeneous $p_0(q)$ (`0.00312` vs `0.00311`, `p_Holm = 0.944`), and combined mismatch (`0.00026` vs `0.00026`, `p_Holm = 1.000`).
 - **Ancilla-Readout Drift & Two-Sided Drift (`ancilla_drift_n15.json`, `two_sided_and_inhomogeneous_n20.json`):** Joint $\mathbf{D}_{\mathrm{ST}}$ lowers ancilla-drift LER from `0.00143` (`Spatial-Only`) to `0.00132` (`Prior-Only`) and `0.00133` (`RL-MWPM`, `p = 3.11e-4`), cutting leakage `2.88x`; two-sided estimation reduces $\hat{p}_q$ RMSE `3.07x` (`0.00991 -> 0.00323`).
 - **IBM Heron 1D Repetition-Code Causal Replay (`results/hardware_revision_summary.json`):** Streaming stability across 90,000 shots within 95% Wilson intervals (`p in [0.062, 1.000]` vs `Static-MWPM`), paired McNemar discordant power (`N_mc >= 15,696`), and independent rate power (`N_indep = 117,697`).
