@@ -46,11 +46,13 @@ def check_iop_structure(tex: str):
         r"\FloatBarrier",
         r"\begin{proposition}",
         r"Arjun E Naik",
+        r"0009-0001-0681-5396",
+        r"bt24csd005@iiitn.ac.in",
         r"Jitendra Temburne",
-        r"jvt.iiitngp@gmail.com",
+        r"jtembhurne@iiitn.ac.in",
         r"\ack{",
         r"\funding{",
-        r"\roles{Arjun E Naik:",
+        r"\roles{Arjun E Naik (Student Researcher):",
         r"\data{",
     ]
     for token in required:

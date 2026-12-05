@@ -65,7 +65,7 @@ python scripts/verify_paper_consistency.py
 
 ## Authors & Citation
 
-- **Arjun E Naik** — Indian Institute of Information Technology, Nagpur (`bt24csd005@iiitn.ac.in`)
-- **Jitendra Temburne** — Indian Institute of Information Technology, Nagpur (`jvt.iiitngp@gmail.com`)
+- **Arjun E Naik** (Student Researcher) — Indian Institute of Information Technology, Nagpur (`bt24csd005@iiitn.ac.in`, [ORCID: 0009-0001-0681-5396](https://orcid.org/0009-0001-0681-5396))
+- **Jitendra Temburne** (Faculty Mentor) — Indian Institute of Information Technology, Nagpur (`jtembhurne@iiitn.ac.in`)
 
 See [`CITATION.cff`](CITATION.cff) and [`paper/manuscript.pdf`](paper/manuscript.pdf). Licensed under the [MIT License](LICENSE).
