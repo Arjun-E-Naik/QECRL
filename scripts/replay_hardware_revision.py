@@ -193,9 +193,19 @@ class UpgradedRepetitionDEMUpdater(RepetitionDynamicDEMUpdater):
     def compute_local_rewards(self, rates: np.ndarray, alpha_signed: np.ndarray, action: np.ndarray) -> np.ndarray:
         y_obs = rates - self.r0
         rl_gain = np.clip(1.0 + 0.45 * np.asarray(action, dtype=np.float64), 0.60, 1.45)
-        e_pr = (y_obs - self.D_matrix @ alpha_signed) ** 2
-        e_rl = (y_obs - self.D_matrix @ (alpha_signed * rl_gain)) ** 2
-        return np.clip((self.det_nbr_w @ (e_pr - e_rl)) * 1e4, -5.0, 5.0)
+        alpha_rl = alpha_signed * rl_gain
+        delta_alpha = alpha_rl - alpha_signed
+        res_all = y_obs - (self.D_matrix @ alpha_rl)
+        local_delta = np.zeros(self.num_qubits, dtype=np.float64)
+        for q in np.where(np.abs(delta_alpha) > 0.0)[0]:
+            w_q = self.det_nbr_w[q]
+            n_idx = np.where(w_q > 0.0)[0]
+            if len(n_idx) == 0:
+                continue
+            res_q = res_all[n_idx]
+            e_minus_q = res_q + delta_alpha[q] * self.D_matrix[n_idx, q]
+            local_delta[q] = 0.5 * 1e4 * float(np.sum(w_q[n_idx] * (e_minus_q ** 2 - res_q ** 2)))
+        return np.clip(local_delta, -5.0, 5.0)
 
 
 def replay_campaign(tag: str, label: str, d: int, npz_path: Path, json_path: Path, shots_per_win: int = 250) -> Dict:

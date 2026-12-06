@@ -1,0 +1,13 @@
+{
+  "n_active_updates": 15286,
+  "kappa_exact_median": 2.466022412132344,
+  "kappa_exact_iqr": [
+    1.1151214700804968,
+    3.9650477892349034
+  ],
+  "fixed_surrogate_kappa": 1.5,
+  "mean_abs_reward": 0.026591355823318123,
+  "mae_surrogate_residual": 0.026526120300353145,
+  "rmse_surrogate_residual": 0.04880082376668586,
+  "surrogate_actual_corr": 0.05740353337495386
+}

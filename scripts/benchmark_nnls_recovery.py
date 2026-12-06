@@ -172,8 +172,8 @@ def benchmark_scalability(n_trials: int = 50):
 
         bandit_new = LocalQuadraticBanditAgent(local_dim=10, qubit_roles=upd_new.qubit_roles, seed=42)
 
-        t0 = time.perf_counter()
-        for _ in range(n_trials):
+        # Warm up JIT/BLAS caches before timing
+        for _ in range(5):
             p_hat, a_est, _ = upd_new.deconvolve_defect_probabilities(rates_tmp, advance_filter=True)
             ctx_loc = upd_new.extract_local_contexts(dets_tmp, p_hat, a_est)
             amask = np.abs(a_est) > upd_new.alpha_threshold
@@ -181,7 +181,21 @@ def benchmark_scalability(n_trials: int = 50):
             m_new = upd_new.update_graph(act, detector_firing_rates=rates_tmp, advance_filter=False, syndromes=dets_tmp, precomputed_deconv=(p_hat, a_est))
             rw_loc = upd_new.compute_local_rewards(rates_tmp, act, a_est)
             bandit_new.update(ctx_loc, act, rw_loc, active_mask=amask)
-        t_total_new = (time.perf_counter() - t0) / n_trials * 1e3
+
+        total_trials_ms = []
+        for _ in range(n_trials):
+            t_s = time.perf_counter()
+            p_hat, a_est, _ = upd_new.deconvolve_defect_probabilities(rates_tmp, advance_filter=True)
+            ctx_loc = upd_new.extract_local_contexts(dets_tmp, p_hat, a_est)
+            amask = np.abs(a_est) > upd_new.alpha_threshold
+            act = bandit_new.predict(ctx_loc, active_mask=amask)
+            m_new = upd_new.update_graph(act, detector_firing_rates=rates_tmp, advance_filter=False, syndromes=dets_tmp, precomputed_deconv=(p_hat, a_est))
+            rw_loc = upd_new.compute_local_rewards(rates_tmp, act, a_est)
+            bandit_new.update(ctx_loc, act, rw_loc, active_mask=amask)
+            total_trials_ms.append((time.perf_counter() - t_s) * 1e3)
+        t_total_new = float(np.mean(total_trials_ms))
+        t_total_med_ms = float(np.median(total_trials_ms))
+        t_total_p95_ms = float(np.percentile(total_trials_ms, 95))
 
         t0 = time.perf_counter()
         for _ in range(n_trials):
@@ -219,9 +233,11 @@ def benchmark_scalability(n_trials: int = 50):
             "upgraded_graph_rebuild_ms": t_upd_new,
             "upgraded_bandit_ms": t_bnd_new,
             "upgraded_total_ms": t_total_new,
+            "upgraded_total_median_ms": t_total_med_ms,
+            "upgraded_total_p95_ms": t_total_p95_ms,
             "speedup_x": speedup,
         }
-        print(f"  d={d} (Nq={num_q}, |V|={upd_new.num_detectors}): Legacy={t_total_old:.2f} ms ({out[str(d)]['legacy_mem_mb']:.1f} MB) -> Upgraded={t_total_new:.2f} ms ({speedup:.1f}x faster; Bandit={t_bnd_new:.3f} ms)")
+        print(f"  d={d} (Nq={num_q}, |V|={upd_new.num_detectors}): Legacy={t_total_old:.2f} ms ({out[str(d)]['legacy_mem_mb']:.1f} MB) -> Upgraded={t_total_new:.2f} ms (med={t_total_med_ms:.2f}, p95={t_total_p95_ms:.2f}, {speedup:.1f}x faster; Bandit={t_bnd_new:.3f} ms)")
     return out
 
 

@@ -606,11 +606,11 @@ class DynamicDEMUpdater:
 
     def compute_local_curvature(self, alpha_est: np.ndarray) -> np.ndarray:
         """
-        Exact diagonal curvature kappa_q of the unclipped 1st-order local reward
-        r_{t,q}(a_{t,q}) around a = 0:
-          kappa_q = (1e4 / |N(q)|) * (0.45)^2 * alpha_q^2 * ||[D_ST]_{N(q), q}||_2^2.
+        Exact diagonal curvature kappa_q of the unclipped counterfactual 1st-order local reward
+        r^inc_{t,q}(a_{t,q} | a_{t,-q}) on the rate-excess residual:
+          kappa_q = (1e4 / |N(q)|) * (0.45)^2 * alpha_q^2 * ||[D_active]_{N(q), q}||_2^2.
         """
-        D_active = self.D_lin_st if self.space_time else self.D_lin
+        D_active = self.D_st if self.space_time else self.D_data
         kappa = np.zeros(self.num_qubits, dtype=np.float64)
         for q in range(self.num_qubits):
             n_idx = self.qubit_det_neighbors[q]
@@ -692,9 +692,10 @@ class DynamicDEMUpdater:
         p_hat: Optional[np.ndarray] = None,
     ) -> np.ndarray:
         """
-        Local neighborhood residual-reduction reward relative to a=0 prior:
-          - 'first_order': 1st-order firing-rate residual reduction on N(q)
-          - 'cov_hybrid' : 50% 1st-order residual + 50% 2nd-order pairwise edge
+        Counterfactual leave-one-out local reward r^inc_{t,q}(a_{t,q} | a_{t,-q}) with
+        K_q = 1e4 / (2 * |N(q)|), ensuring r^inc_{t,q}(0 | a_{t,-q}) == 0 by construction:
+          - 'first_order': marginal 1st-order firing-rate residual reduction on N(q)
+          - 'cov_hybrid' : 50% marginal 1st-order + 50% marginal 2nd-order pairwise edge
                            covariance excess reduction over E(q)
         """
         y_obs = detector_firing_rates - self.r0
@@ -708,11 +709,20 @@ class DynamicDEMUpdater:
         rl_gain = np.clip(1.0 + 0.45 * np.asarray(action, dtype=np.float64), 0.60, 1.45)
         alpha_prior = np.where(active_gate, alpha_signed, 0.0)
         alpha_rl = np.where(active_gate, alpha_signed * rl_gain, 0.0)
+        delta_alpha = alpha_rl - alpha_prior
 
-        err_prior_sq = (y_obs - D_active @ alpha_prior) ** 2
-        err_rl_sq = (y_obs - D_active @ alpha_rl) ** 2
-        # Positive when RL modulation lowers unexplained detector residual around qubit q
-        local_delta = (self.det_neighbor_weights @ (err_prior_sq - err_rl_sq)) * 1e4
+        res_all = y_obs - (D_active @ alpha_rl)
+        active_moving = np.where(active_gate & (np.abs(delta_alpha) > 0.0))[0]
+
+        local_delta = np.zeros(self.num_qubits, dtype=np.float64)
+        for q in active_moving:
+            n_idx = self.qubit_det_neighbors[q]
+            if len(n_idx) == 0:
+                continue
+            res_q = res_all[n_idx]
+            e_minus_q = res_q + delta_alpha[q] * D_active[n_idx, q]
+            diff_sq = float(np.sum(e_minus_q ** 2) - np.sum(res_q ** 2))
+            local_delta[q] = (0.5 * 1e4 / len(n_idx)) * diff_sq
 
         if reward_mode == "cov_hybrid" and syndromes is not None and np.any(self.internal_edge_mask):
             syn_f = syndromes.astype(np.float64)
@@ -728,15 +738,23 @@ class DynamicDEMUpdater:
                     self.p_min,
                     self.p_max,
                 )
-            w_prior = self._map_gain_to_edge_weights(p_hat, active_gate, np.ones_like(rl_gain))
             w_rl = self._map_gain_to_edge_weights(p_hat, active_gate, rl_gain)
             int_mask = self.internal_edge_mask
             p_nom_int = 1.0 / (1.0 + np.exp(self.nominal_weights[int_mask]))
-            p_pr_int = 1.0 / (1.0 + np.exp(w_prior[int_mask]))
             p_rl_int = 1.0 / (1.0 + np.exp(w_rl[int_mask]))
-            cov_pr_sq = (cov_excess - (p_pr_int - p_nom_int)) ** 2
             cov_rl_sq = (cov_excess - (p_rl_int - p_nom_int)) ** 2
-            cov_delta = (self.edge_nbr_weights[:, int_mask] @ (cov_pr_sq - cov_rl_sq)) * 2.5e4
+
+            cov_delta = np.zeros(self.num_qubits, dtype=np.float64)
+            for q in active_moving:
+                w_e_q = self.edge_nbr_weights[q, int_mask]
+                if not np.any(w_e_q > 0.0):
+                    continue
+                gain_mq = rl_gain.copy()
+                gain_mq[q] = 1.0
+                w_mq = self._map_gain_to_edge_weights(p_hat, active_gate, gain_mq)
+                p_mq_int = 1.0 / (1.0 + np.exp(w_mq[int_mask]))
+                cov_mq_sq = (cov_excess - (p_mq_int - p_nom_int)) ** 2
+                cov_delta[q] = 0.5 * 2.5e4 * float(np.dot(w_e_q, cov_mq_sq - cov_rl_sq))
             local_delta = 0.5 * local_delta + 0.5 * cov_delta
 
         return np.clip(local_delta, -5.0, 5.0)

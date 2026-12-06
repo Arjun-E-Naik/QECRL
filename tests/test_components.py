@@ -172,6 +172,30 @@ class TestComponentsUnit(unittest.TestCase):
             kappa_exact = upd.compute_local_curvature(alpha_est)
             self.assertEqual(kappa_exact.shape, (self.num_qubits,))
             self.assertTrue(np.all(kappa_exact >= 0.0))
+
+            # Verify counterfactual r^inc(0 | a_{-q}) == 0 despite non-zero neighbor actions
+            act_nz = np.where(amask, 0.25, 0.0)
+            q_active = np.where(amask)[0]
+            if len(q_active) > 0:
+                q0 = int(q_active[0])
+                act_zero_q0 = act_nz.copy()
+                act_zero_q0[q0] = 0.0
+                rew_zero_q0 = upd.compute_local_rewards(rates, act_zero_q0, alpha_est)
+                rew_cov_q0 = upd.compute_local_rewards(
+                    rates, act_zero_q0, alpha_est, reward_mode="cov_hybrid", syndromes=syn, p_hat=p_hat
+                )
+                self.assertAlmostEqual(float(rew_zero_q0[q0]), 0.0, places=12)
+                self.assertAlmostEqual(float(rew_cov_q0[q0]), 0.0, places=12)
+                # Finite-difference check on exact diagonal curvature inside (-8/9, 1)
+                eps = 1e-4
+                act_p, act_m = act_zero_q0.copy(), act_zero_q0.copy()
+                act_p[q0], act_m[q0] = eps, -eps
+                r_p = float(upd.compute_local_rewards(rates, act_p, alpha_est)[q0])
+                r_m = float(upd.compute_local_rewards(rates, act_m, alpha_est)[q0])
+                num_curv = -(r_p + r_m) / (eps ** 2)
+                if abs(r_p) < 4.9 and abs(r_m) < 4.9:
+                    self.assertAlmostEqual(num_curv, float(kappa_exact[q0]), places=3)
+
             rsv = upd.compute_conic_rsv(alpha_est > upd.alpha_threshold, n_dirs=5)
             self.assertGreaterEqual(rsv, 0.0)
             bandit.update(ctx_loc, act, rew_loc, active_mask=amask)

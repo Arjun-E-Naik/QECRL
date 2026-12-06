@@ -48,15 +48,17 @@ def check_iop_structure(tex: str):
         r"Arjun E Naik",
         r"0009-0001-0681-5396",
         r"bt24csd005@iiitn.ac.in",
-        r"Jitendra Temburne",
+        r"Jitendra Tembhurne",
         r"jtembhurne@iiitn.ac.in",
         r"\ack{",
         r"\funding{",
         r"\roles{Arjun E Naik (Student Researcher):",
         r"\data{",
+        r"\section*{Competing interests}",
     ]
     for token in required:
         assert token in tex, f"Missing mandatory IOP command: {token}"
+    assert "Temburne" not in tex, "Misspelled co-author name 'Temburne' found in manuscript!"
     for bad in ["\x08", "\x0c", "\\n ", "\\t ext", "\\f rac", "\\r ef", "**", "*pure*", "`", "Existing v2", "prior v2", "v3 architecture"]:
         assert bad not in tex, f"Suspicious broken escape, stray Markdown, or outdated version token found: {repr(bad)}"
     print("[OK] Mandatory IOP QST structure commands present; zero broken escapes or old-version labels.")
@@ -126,11 +128,17 @@ def check_numbers_against_json(tex: str):
         assert val in tex, f"Missing RL-MWPM outer latency {val} ms for d={d}"
         checks.append(val)
 
-    # 4. Option B LocalQuad-Cov Table 5
+    # 4. Option B LocalQuad-Cov Table 5 & Ablation N=30 Table 4
     ob = json.loads((RES_DIR / "option_b_localquad_cov_n30.json").read_text())
     for exp in ob["experiments"]:
         tok = f"{exp['summary']['RL-MWPM (LocalQuad-Cov, 2nd-Order)']['mean_ler']:.5f}"
         assert tok in tex, f"Missing Option B LocalQuad-Cov LER {tok} for {exp['regime']}"
+        checks.append(tok)
+
+    ab = json.loads((RES_DIR / "ablation_n30.json").read_text())
+    for row in ab:
+        tok = f"{row['mean_ler']:.5f}"
+        assert tok in tex, f"Missing Table 4 ablation LER {tok} for d={row['distance']}, {row['configuration']}"
         checks.append(tok)
 
     # 5. Ancilla drift N=15 & Two-sided N=20
