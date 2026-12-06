@@ -11,7 +11,7 @@
       0.00019545298192728773
     ],
     "eta_adapt_percent": 0.0,
-    "inner_round_us": 0.5221299266662552,
+    "inner_round_us": 0.7390884888890367,
     "outer_python_ms": 0.0,
     "tuned_dgr_alpha": 0.1,
     "seed_lers": [
@@ -35,7 +35,12 @@
       0.00022799999999999999,
       1.2e-05,
       0.0006320000000000001
-    ]
+    ],
+    "inner_shot_us": 6.65179640000133,
+    "inner_round_median_us": 0.755757777773801,
+    "inner_round_p95_us": 0.8437750000262491,
+    "outer_median_ms": 0.0,
+    "outer_p95_ms": 0.0
   },
   {
     "distance": 9,
@@ -49,8 +54,8 @@
       0.00012832881248104992
     ],
     "eta_adapt_percent": 65.45454545454544,
-    "inner_round_us": 0.5471273911116037,
-    "outer_python_ms": 12.920564400061266,
+    "inner_round_us": 0.773812799998268,
+    "outer_python_ms": 22.8835540003638,
     "tuned_dgr_alpha": 0.1,
     "seed_lers": [
       0.000128,
@@ -73,7 +78,12 @@
       0.00021600000000000002,
       0.0,
       0.000548
-    ]
+    ],
+    "inner_shot_us": 6.964315199984412,
+    "inner_round_median_us": 0.8140555555453628,
+    "inner_round_p95_us": 0.9009365555478629,
+    "outer_median_ms": 22.85045000098762,
+    "outer_p95_ms": 26.042564999806924
   },
   {
     "distance": 9,
@@ -87,8 +97,8 @@
       0.0004011521583740612
     ],
     "eta_adapt_percent": -202.42424242424244,
-    "inner_round_us": 0.7036718044441336,
-    "outer_python_ms": 16.287284799927875,
+    "inner_round_us": 0.9453853111133667,
+    "outer_python_ms": 33.22464199984097,
     "tuned_dgr_alpha": 0.1,
     "seed_lers": [
       0.00029600000000000004,
@@ -111,7 +121,12 @@
       0.00043999999999999996,
       2e-05,
       0.00114
-    ]
+    ],
+    "inner_shot_us": 8.5084678000203,
+    "inner_round_median_us": 0.9835172222261059,
+    "inner_round_p95_us": 1.089384277786141,
+    "outer_median_ms": 32.29530000135128,
+    "outer_p95_ms": 37.52138500003637
   },
   {
     "distance": 9,
@@ -125,8 +140,8 @@
       0.00019751751209960719
     ],
     "eta_adapt_percent": -2.020202020202015,
-    "inner_round_us": 0.573068571110505,
-    "outer_python_ms": 7.111827200027619,
+    "inner_round_us": 0.8252055777807579,
+    "outer_python_ms": 13.496287999732886,
     "tuned_dgr_alpha": 0.1,
     "seed_lers": [
       0.000128,
@@ -149,7 +164,12 @@
       0.00029200000000000005,
       4e-06,
       0.000744
-    ]
+    ],
+    "inner_shot_us": 7.426850200026821,
+    "inner_round_median_us": 0.8809088888988805,
+    "inner_round_p95_us": 0.97014594446187,
+    "outer_median_ms": 13.00104999972973,
+    "outer_p95_ms": 16.649450002842055
   },
   {
     "distance": 9,
@@ -163,8 +183,8 @@
       0.00020082004020792634
     ],
     "eta_adapt_percent": -5.252525252525216,
-    "inner_round_us": 0.5668224622223836,
-    "outer_python_ms": 18.573570399952587,
+    "inner_round_us": 0.804858155549381,
+    "outer_python_ms": 27.04778199979046,
     "tuned_dgr_alpha": 0.1,
     "seed_lers": [
       0.00016399999999999997,
@@ -213,7 +233,12 @@
         -143.43939393939394,
         -21.616161616161616
       ]
-    }
+    },
+    "inner_shot_us": 7.243723399944429,
+    "inner_round_median_us": 0.8182222222280365,
+    "inner_round_p95_us": 0.9373521111168277,
+    "outer_median_ms": 27.365899999495014,
+    "outer_p95_ms": 30.79136500000459
   },
   {
     "distance": 9,
@@ -227,8 +252,8 @@
       0.00020102641920812935
     ],
     "eta_adapt_percent": -5.454545454545451,
-    "inner_round_us": 0.24791892222177314,
-    "outer_python_ms": 6.78106840003602,
+    "inner_round_us": 0.8040292000005138,
+    "outer_python_ms": 22.69605600005889,
     "tuned_dgr_alpha": 0.1,
     "seed_lers": [
       0.000156,
@@ -290,7 +315,12 @@
         -3.636363636363659,
         2.424242424242427
       ]
-    }
+    },
+    "inner_shot_us": 7.236262800004624,
+    "inner_round_median_us": 0.8464083333213542,
+    "inner_round_p95_us": 0.9333780555587308,
+    "outer_median_ms": 22.192500000528526,
+    "outer_p95_ms": 27.92897000090305
   },
   {
     "distance": 9,
@@ -304,7 +334,7 @@
       9.263592466498969e-05
     ],
     "eta_adapt_percent": 100.0,
-    "inner_round_us": 0.5345727733334772,
+    "inner_round_us": 0.7553528666628861,
     "outer_python_ms": 0.0,
     "tuned_dgr_alpha": 0.1,
     "seed_lers": [
@@ -328,6 +358,11 @@
       0.000168,
       0.0,
       0.00048800000000000004
-    ]
+    ],
+    "inner_shot_us": 6.798175799965975,
+    "inner_round_median_us": 0.7886333333469036,
+    "inner_round_p95_us": 0.8895003888857091,
+    "outer_median_ms": 0.0,
+    "outer_p95_ms": 0.0
   }
 ]

@@ -392,10 +392,20 @@
     ]
   },
   "proxy_scatter": {
-    "pearson_r": 0.23026457118450677,
-    "pearson_p": 7.658673744325994e-06,
+    "pearson_r": 0.2302663341624649,
+    "pearson_p_naive": 7.657411914957006e-06,
     "spearman_rho": 0.22773440621827457,
-    "spearman_p": 9.688876189508393e-06,
-    "n": 370
+    "spearman_p_naive": 9.688876189508393e-06,
+    "n_windows": 370,
+    "n_seed_clusters": 28,
+    "seed_mean_pearson_r": 0.24589944426608526,
+    "seed_mean_pearson_p": 0.20719054027831,
+    "seed_mean_spearman_rho": 0.2508215053015293,
+    "seed_mean_spearman_p": 0.197952086633014,
+    "cluster_bootstrap_95_ci": [
+      0.17793982443242318,
+      0.2876834766988773
+    ],
+    "cluster_bootstrap_p": 0.0
   }
 }

@@ -1,0 +1,273 @@
+{
+  "protocol": {
+    "n_warmup": 10,
+    "n_repetitions": 50,
+    "randomized_order_per_rep": true,
+    "telemetry_shots_W": 250,
+    "eval_shots": {
+      "3": 2500,
+      "5": 2500,
+      "7": 5000,
+      "9": 10000
+    },
+    "note": "Prior-Only uses step_window(), which runs compute_self_supervised_reward without precomputed_deconv; RL-MWPM passes precomputed_deconv."
+  },
+  "by_distance": {
+    "3": {
+      "Static-MWPM": {
+        "inner_round_mean_us": 0.24720773331743356,
+        "inner_round_median_us": 0.20086666675827777,
+        "inner_round_p95_us": 0.41232799989908614,
+        "outer_mean_ms": 0.0,
+        "outer_median_ms": 0.0,
+        "outer_p95_ms": 0.0
+      },
+      "recMWPM": {
+        "inner_round_mean_us": 8.845785065573484,
+        "inner_round_median_us": 7.296839995736567,
+        "inner_round_p95_us": 15.779672667388995,
+        "outer_mean_ms": 0.0,
+        "outer_median_ms": 0.0,
+        "outer_p95_ms": 0.0
+      },
+      "DGR (Tuned)": {
+        "inner_round_mean_us": 0.25946879999052425,
+        "inner_round_median_us": 0.22061333317348425,
+        "inner_round_p95_us": 0.43230799992064317,
+        "outer_mean_ms": 8.840794000134338,
+        "outer_median_ms": 8.6834000012459,
+        "outer_p95_ms": 9.960714999942866
+      },
+      "Spitz-Corr (Tuned)": {
+        "inner_round_mean_us": 0.3198554666887503,
+        "inner_round_median_us": 0.27483999995941605,
+        "inner_round_p95_us": 0.5206999999548619,
+        "outer_mean_ms": 3.397657999958028,
+        "outer_median_ms": 3.0932499994378304,
+        "outer_p95_ms": 4.046954999284934
+      },
+      "EMA-Heuristic (Tuned)": {
+        "inner_round_mean_us": 0.24451040000227903,
+        "inner_round_median_us": 0.20782666664066105,
+        "inner_round_p95_us": 0.37194533341486624,
+        "outer_mean_ms": 1.3422679996438092,
+        "outer_median_ms": 1.2943499987159157,
+        "outer_p95_ms": 1.6802799986180617
+      },
+      "Prior-Only (No RL)": {
+        "inner_round_mean_us": 0.24939066673202132,
+        "inner_round_median_us": 0.21564666652314676,
+        "inner_round_p95_us": 0.38634133350569744,
+        "outer_mean_ms": 2.161353999763378,
+        "outer_median_ms": 2.060650000203168,
+        "outer_p95_ms": 2.796334998856764
+      },
+      "RL-MWPM (LocalQuad)": {
+        "inner_round_mean_us": 0.24695493331334245,
+        "inner_round_median_us": 0.21278000009867054,
+        "inner_round_p95_us": 0.398879333321626,
+        "outer_mean_ms": 2.9382340000302065,
+        "outer_median_ms": 2.945950000139419,
+        "outer_p95_ms": 3.6176800007524426
+      },
+      "Oracle-MWPM": {
+        "inner_round_mean_us": 0.26158933332771994,
+        "inner_round_median_us": 0.21854666677730467,
+        "inner_round_p95_us": 0.42036999996829155,
+        "outer_mean_ms": 0.0,
+        "outer_median_ms": 0.0,
+        "outer_p95_ms": 0.0
+      }
+    },
+    "5": {
+      "Static-MWPM": {
+        "inner_round_mean_us": 0.33241936000995337,
+        "inner_round_median_us": 0.29946800001198426,
+        "inner_round_p95_us": 0.4392028001020662,
+        "outer_mean_ms": 0.0,
+        "outer_median_ms": 0.0,
+        "outer_p95_ms": 0.0
+      },
+      "recMWPM": {
+        "inner_round_mean_us": 25.90967040124815,
+        "inner_round_median_us": 25.13432001142064,
+        "inner_round_p95_us": 38.26310401404043,
+        "outer_mean_ms": 0.0,
+        "outer_median_ms": 0.0,
+        "outer_p95_ms": 0.0
+      },
+      "DGR (Tuned)": {
+        "inner_round_mean_us": 0.37159935997915455,
+        "inner_round_median_us": 0.33585600001970306,
+        "inner_round_p95_us": 0.4957859999267384,
+        "outer_mean_ms": 11.325655999899027,
+        "outer_median_ms": 11.15494999976363,
+        "outer_p95_ms": 12.437729999874136
+      },
+      "Spitz-Corr (Tuned)": {
+        "inner_round_mean_us": 0.49962543999427,
+        "inner_round_median_us": 0.5191359999298584,
+        "inner_round_p95_us": 0.6256451998779085,
+        "outer_mean_ms": 9.646323999913875,
+        "outer_median_ms": 9.424500000022817,
+        "outer_p95_ms": 11.638874998971003
+      },
+      "EMA-Heuristic (Tuned)": {
+        "inner_round_mean_us": 0.38568879999220373,
+        "inner_round_median_us": 0.35807199994451366,
+        "inner_round_p95_us": 0.4917760001844726,
+        "outer_mean_ms": 3.7824079998972593,
+        "outer_median_ms": 3.709699998580618,
+        "outer_p95_ms": 4.1916450012649875
+      },
+      "Prior-Only (No RL)": {
+        "inner_round_mean_us": 0.3786878399841953,
+        "inner_round_median_us": 0.3876799999852665,
+        "inner_round_p95_us": 0.5098923999612452,
+        "outer_mean_ms": 3.678658000062569,
+        "outer_median_ms": 3.5344500010978663,
+        "outer_p95_ms": 4.296779999276622
+      },
+      "RL-MWPM (LocalQuad)": {
+        "inner_round_mean_us": 0.36713312002248133,
+        "inner_round_median_us": 0.32373200010624714,
+        "inner_round_p95_us": 0.4959083999419817,
+        "outer_mean_ms": 4.492419999733102,
+        "outer_median_ms": 4.450049998922623,
+        "outer_p95_ms": 5.069349999212136
+      },
+      "Oracle-MWPM": {
+        "inner_round_mean_us": 0.3600025599997025,
+        "inner_round_median_us": 0.3536039999744389,
+        "inner_round_p95_us": 0.45673160010483116,
+        "outer_mean_ms": 0.0,
+        "outer_median_ms": 0.0,
+        "outer_p95_ms": 0.0
+      }
+    },
+    "7": {
+      "Static-MWPM": {
+        "inner_round_mean_us": 0.4275254857036218,
+        "inner_round_median_us": 0.3591942856603834,
+        "inner_round_p95_us": 0.6292875714331913,
+        "outer_mean_ms": 0.0,
+        "outer_median_ms": 0.0,
+        "outer_p95_ms": 0.0
+      },
+      "recMWPM": {
+        "inner_round_mean_us": 54.855134859431665,
+        "inner_round_median_us": 44.595885700670934,
+        "inner_round_p95_us": 86.52503427552541,
+        "outer_mean_ms": 0.0,
+        "outer_median_ms": 0.0,
+        "outer_p95_ms": 0.0
+      },
+      "DGR (Tuned)": {
+        "inner_round_mean_us": 0.47979988571855114,
+        "inner_round_median_us": 0.3896671427875325,
+        "inner_round_p95_us": 0.7189837142141187,
+        "outer_mean_ms": 15.378640000344603,
+        "outer_median_ms": 14.814000000114902,
+        "outer_p95_ms": 18.69887000084418
+      },
+      "Spitz-Corr (Tuned)": {
+        "inner_round_mean_us": 0.6095681714193363,
+        "inner_round_median_us": 0.5326800000018141,
+        "inner_round_p95_us": 0.9159718571754636,
+        "outer_mean_ms": 19.46501199992781,
+        "outer_median_ms": 19.150600001012208,
+        "outer_p95_ms": 21.50791500134801
+      },
+      "EMA-Heuristic (Tuned)": {
+        "inner_round_mean_us": 0.4830823428596237,
+        "inner_round_median_us": 0.3956828571452726,
+        "inner_round_p95_us": 0.7480068571281402,
+        "outer_mean_ms": 7.6846039998781634,
+        "outer_median_ms": 7.69754999964789,
+        "outer_p95_ms": 8.28778999948554
+      },
+      "Prior-Only (No RL)": {
+        "inner_round_mean_us": 0.4697275428562924,
+        "inner_round_median_us": 0.3913585714014646,
+        "inner_round_p95_us": 0.708957857152979,
+        "outer_mean_ms": 8.068098000221653,
+        "outer_median_ms": 8.067250000749482,
+        "outer_p95_ms": 9.990095001012378
+      },
+      "RL-MWPM (LocalQuad)": {
+        "inner_round_mean_us": 0.469828971424639,
+        "inner_round_median_us": 0.3881414285258091,
+        "inner_round_p95_us": 0.7107852856799061,
+        "outer_mean_ms": 8.638105999780237,
+        "outer_median_ms": 8.613450001575984,
+        "outer_p95_ms": 10.482474998570979
+      },
+      "Oracle-MWPM": {
+        "inner_round_mean_us": 0.451045942856581,
+        "inner_round_median_us": 0.38945428573892316,
+        "inner_round_p95_us": 0.6364077142487593,
+        "outer_mean_ms": 0.0,
+        "outer_median_ms": 0.0,
+        "outer_p95_ms": 0.0
+      }
+    },
+    "9": {
+      "Static-MWPM": {
+        "inner_round_mean_us": 0.7390884888890367,
+        "inner_round_median_us": 0.755757777773801,
+        "inner_round_p95_us": 0.8437750000262491,
+        "outer_mean_ms": 0.0,
+        "outer_median_ms": 0.0,
+        "outer_p95_ms": 0.0
+      },
+      "DGR (Tuned)": {
+        "inner_round_mean_us": 0.773812799998268,
+        "inner_round_median_us": 0.8140555555453628,
+        "inner_round_p95_us": 0.9009365555478629,
+        "outer_mean_ms": 22.8835540003638,
+        "outer_median_ms": 22.85045000098762,
+        "outer_p95_ms": 26.042564999806924
+      },
+      "Spitz-Corr (Tuned)": {
+        "inner_round_mean_us": 0.9453853111133667,
+        "inner_round_median_us": 0.9835172222261059,
+        "inner_round_p95_us": 1.089384277786141,
+        "outer_mean_ms": 33.22464199984097,
+        "outer_median_ms": 32.29530000135128,
+        "outer_p95_ms": 37.52138500003637
+      },
+      "EMA-Heuristic (Tuned)": {
+        "inner_round_mean_us": 0.8252055777807579,
+        "inner_round_median_us": 0.8809088888988805,
+        "inner_round_p95_us": 0.97014594446187,
+        "outer_mean_ms": 13.496287999732886,
+        "outer_median_ms": 13.00104999972973,
+        "outer_p95_ms": 16.649450002842055
+      },
+      "Prior-Only (No RL)": {
+        "inner_round_mean_us": 0.804858155549381,
+        "inner_round_median_us": 0.8182222222280365,
+        "inner_round_p95_us": 0.9373521111168277,
+        "outer_mean_ms": 27.04778199979046,
+        "outer_median_ms": 27.365899999495014,
+        "outer_p95_ms": 30.79136500000459
+      },
+      "RL-MWPM (LocalQuad)": {
+        "inner_round_mean_us": 0.8040292000005138,
+        "inner_round_median_us": 0.8464083333213542,
+        "inner_round_p95_us": 0.9333780555587308,
+        "outer_mean_ms": 22.69605600005889,
+        "outer_median_ms": 22.192500000528526,
+        "outer_p95_ms": 27.92897000090305
+      },
+      "Oracle-MWPM": {
+        "inner_round_mean_us": 0.7553528666628861,
+        "inner_round_median_us": 0.7886333333469036,
+        "inner_round_p95_us": 0.8895003888857091,
+        "outer_mean_ms": 0.0,
+        "outer_median_ms": 0.0,
+        "outer_p95_ms": 0.0
+      }
+    }
+  }
+}

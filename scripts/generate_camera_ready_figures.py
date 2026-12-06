@@ -165,14 +165,14 @@ def plot_fig3_pareto_frontier():
             )
 
     ax1.axvline(1.0, color="red", ls="--", lw=1.6, label=r"Superconducting Cycle Deadline ($1.0\ \mu\mathrm{s}/\mathrm{round}$)")
-    ax1.axvspan(1.0, 10.0, color="#ffe5e5", alpha=0.45)
+    ax1.axvspan(1.0, 16.0, color="#ffe5e5", alpha=0.45)
     ax1.set_xscale("log")
     ax1.set_yscale("log")
-    ax1.set_xlim(0.06, 9.0)
+    ax1.set_xlim(0.06, 16.0)
     ax1.set_ylim(0.008, 0.06)
-    ax1.set_xlabel(r"Per-Round Inner Matching Latency ($\mu\mathrm{s}/\mathrm{round}$, log scale)", fontweight="bold")
+    ax1.set_xlabel(r"Amortized Software-Measured Matching Time ($\mu\mathrm{s}/\mathrm{round}$, log scale)", fontweight="bold")
     ax1.set_ylabel(r"Causal Logical Error Rate ($d=3$, $N=30$ seeds, log scale)", fontweight="bold")
-    ax1.set_title("Decoding Accuracy vs. Inner-Loop Latency Pareto Frontier (d=3, Strict Causal t-1 -> t)", fontweight="bold")
+    ax1.set_title("Decoding Accuracy vs. Amortized Software Matching Time (d=3, Strict Causal t-1 -> t)", fontweight="bold")
     ax1.grid(True, which="both", ls="--", alpha=0.45)
     ax1.legend(loc="upper right", fontsize=8.0, framealpha=0.95)
 
