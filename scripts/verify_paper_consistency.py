@@ -60,6 +60,9 @@ def check_iop_structure(tex: str):
         assert token in tex, f"Missing mandatory IOP command: {token}"
     assert "Temburne" not in tex, "Misspelled co-author name 'Temburne' found in manuscript!"
     assert "O(d^6)" not in tex and "d^6" not in tex, "Deprecated O(d^6) complexity found in manuscript!"
+    assert "0.0023\\ \\mathrm{MB}" not in tex and "\\mathrm{MB}" not in tex, "Deprecated decimal MB unit found instead of binary MiB!"
+    for req_repro in ["scipy.optimize.nnls", "0.20", r"\mathbf{A}_g^{(0)}"]:
+        assert req_repro in tex, f"Missing reproducibility token in manuscript: {req_repro}"
     for bad in ["\x08", "\x0c", "\\n ", "\\t ext", "\\f rac", "\\r ef", "**", "*pure*", "`", "Existing v2", "prior v2", "v3 architecture"]:
         assert bad not in tex, f"Suspicious broken escape, stray Markdown, or outdated version token found: {repr(bad)}"
     print("[OK] Mandatory IOP QST structure commands present; zero broken escapes or old-version labels.")
@@ -177,12 +180,21 @@ def check_numbers_against_json(tex: str):
             assert in_tok in tex and out_tok in tex, f"Missing d=9 timing {in_tok}/{out_tok} for {row['model']}"
             checks.extend([in_tok, out_tok])
 
-    # 8. GitHub README.md synchronization check
+    # 8. d=9 FWER threshold validation ablation check
+    fwer_path = RES_DIR / "d9_fwer_threshold_ablation.json"
+    if fwer_path.is_file():
+        fw = json.loads(fwer_path.read_text())
+        for key in ("FWER_alpha0.05_RL-MWPM", "FWER_alpha0.01_RL-MWPM", "FWER_alpha0.01_Prior-Only"):
+            cnt_tok = f"{fw['fwer_results'][key]['logical_errors']}/5\\mathrm{{M}}"
+            assert cnt_tok in tex, f"Missing d=9 FWER ablation count {cnt_tok} for {key}"
+            checks.append(cnt_tok)
+
+    # 9. GitHub README.md synchronization check
     readme_text = (ROOT / "README.md").read_text(encoding="utf-8")
-    stale_tokens = ["945/5M", "10.79 ms", "14.64 ms", "0.567", "2.83e-5", "2.07e-4", "1.89e-6", "0.944", "3.11e-4", "0.00133", "2.88x", "3.07x", "O(d^6)"]
+    stale_tokens = ["945/5M", "10.79 ms", "14.64 ms", "0.567", "2.83e-5", "2.07e-4", "1.89e-6", "0.944", "3.11e-4", "0.00133", "2.88x", "3.07x", "O(d^6)", "0.0023 MB"]
     found_stale = [tok for tok in stale_tokens if tok in readme_text]
     assert not found_stale, f"Stale metrics found in README.md: {found_stale}"
-    for req_tok in ["943/5M", "8.34 ms", "9.59 ms", "2.96e-5", "2.23e-4", "0.402", "O(d^8)"]:
+    for req_tok in ["943/5M", "938/5M", "8.34 ms", "9.59 ms", "2.96e-5", "2.23e-4", "0.402", "O(d^8)", "0.0023 MiB"]:
         assert req_tok in readme_text, f"README.md missing synchronized metric: {req_tok}"
     print(f"[OK] Verified {len(checks)} exact JSON-derived numbers present in manuscript and README.md synced.")
 

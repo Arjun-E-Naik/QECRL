@@ -276,8 +276,8 @@ def plot_fig_nnls_and_scalability():
     leg_ms = [sc[str(d)]["legacy_total_ms"] for d in ds]
     upg_ms = [sc[str(d)]["upgraded_total_ms"] for d in ds]
     bnd_ms = [sc[str(d)]["upgraded_bandit_ms"] for d in ds]
-    axes[1].plot(ds, leg_ms, "-o", color="#d62728", lw=2.2, markersize=7, label="Unpooled Global LinUCB (4.3 GB @ d=9)")
-    axes[1].plot(ds, upg_ms, "-D", color="#1f77b4", lw=2.2, markersize=7, label="RL-MWPM Total Outer (2.3 KB)")
+    axes[1].plot(ds, leg_ms, "-o", color="#d62728", lw=2.2, markersize=7, label="Unpooled Global LinUCB (4,300 MiB @ d=9)")
+    axes[1].plot(ds, upg_ms, "-D", color="#1f77b4", lw=2.2, markersize=7, label="RL-MWPM Total Outer (0.0023 MiB)")
     axes[1].plot(ds, bnd_ms, "--s", color="#17becf", lw=1.9, markersize=6, label="LocalQuad Bandit Only (<0.3 ms)")
     axes[1].axhspan(0.1, 10.0, color="#dcfce7", alpha=0.5, label="250-Shot Acquisition Band (0.1-10 ms)")
     axes[1].set_yscale("log")

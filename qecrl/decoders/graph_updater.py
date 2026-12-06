@@ -56,6 +56,7 @@ class DynamicDEMUpdater:
         filter_mode: str = "innovation_ema",
         cusum_k: float = 0.8,
         cusum_h: float = 4.5,
+        z_jump_thresh: float = 3.2,
     ):
         self.distance = distance
         self.beta = beta
@@ -77,6 +78,7 @@ class DynamicDEMUpdater:
         self.filter_mode = filter_mode
         self.cusum_k = cusum_k
         self.cusum_h = cusum_h
+        self.z_jump_thresh = float(z_jump_thresh)
 
         if alpha_threshold is None or alpha_threshold == 0.20:
             self.alpha_threshold = 0.12 if distance <= 3 else 0.14
@@ -219,6 +221,9 @@ class DynamicDEMUpdater:
         space_time: Optional[bool] = None,
         two_sided: Optional[bool] = None,
         filter_mode: Optional[str] = None,
+        cusum_k: Optional[float] = None,
+        cusum_h: Optional[float] = None,
+        z_jump_thresh: Optional[float] = None,
     ) -> "DynamicDEMUpdater":
         """
         Return an independent updater sharing immutable Stim calibration matrices
@@ -245,6 +250,12 @@ class DynamicDEMUpdater:
             obj.two_sided = two_sided
         if filter_mode is not None:
             obj.filter_mode = filter_mode
+        if cusum_k is not None:
+            obj.cusum_k = float(cusum_k)
+        if cusum_h is not None:
+            obj.cusum_h = float(cusum_h)
+        if z_jump_thresh is not None:
+            obj.z_jump_thresh = float(z_jump_thresh)
         obj.ema_rates = obj.r0.copy()
         obj.prev_ema_rates = obj.r0.copy()
         obj.ema_initialized = False
@@ -408,7 +419,7 @@ class DynamicDEMUpdater:
                 self.ema_rates = 0.85 * raw_rates + 0.15 * self.r0
                 self.cusum_pos.fill(0.0)
                 self.cusum_neg.fill(0.0)
-            elif cusum_max > self.cusum_h or z_jump > 3.2:
+            elif cusum_max > self.cusum_h or z_jump > self.z_jump_thresh:
                 self.ema_rates = 0.80 * raw_rates + 0.20 * self.ema_rates
                 self.cusum_pos *= 0.25
                 self.cusum_neg *= 0.25
