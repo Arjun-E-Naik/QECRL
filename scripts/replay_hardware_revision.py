@@ -283,6 +283,7 @@ def replay_campaign(tag: str, label: str, d: int, npz_path: Path, json_path: Pat
             "mcnemar_p_vs_static": p_vs_stat,
             "mcnemar_p_vs_dgr": p_vs_dgr,
             "discordant_vs_static": [n10_s, n01_s],
+            "discordant_vs_dgr": [n10_d, n01_d],
             "power_analysis": compute_power_analysis(n10=n10_s, n01=n01_s, n_shots=n_shots),
         }
 

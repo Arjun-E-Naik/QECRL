@@ -61,7 +61,8 @@ def check_iop_structure(tex: str):
     assert "Temburne" not in tex, "Misspelled co-author name 'Temburne' found in manuscript!"
     assert "O(d^6)" not in tex and "d^6" not in tex, "Deprecated O(d^6) complexity found in manuscript!"
     assert "0.0023\\ \\mathrm{MB}" not in tex and "\\mathrm{MB}" not in tex, "Deprecated decimal MB unit found instead of binary MiB!"
-    for req_repro in ["scipy.optimize.nnls", "0.20", r"\mathbf{A}_g^{(0)}"]:
+    assert "derive exact $O(|c_{uv}|)$ correlated-noise discrepancy bounds" not in tex, "Deprecated Prop 1 'exact discrepancy bounds' wording found!"
+    for req_repro in ["scipy.optimize.nnls", "0.20", r"\mathbf{A}_g^{(0)}", "10^{-6}", "small-ridge", "per-window detector-wise FWER-inspired"]:
         assert req_repro in tex, f"Missing reproducibility token in manuscript: {req_repro}"
     for bad in ["\x08", "\x0c", "\\n ", "\\t ext", "\\f rac", "\\r ef", "**", "*pure*", "`", "Existing v2", "prior v2", "v3 architecture"]:
         assert bad not in tex, f"Suspicious broken escape, stray Markdown, or outdated version token found: {repr(bad)}"
@@ -157,12 +158,18 @@ def check_numbers_against_json(tex: str):
         assert tok in tex, f"Missing two-sided RMSE {tok}"
         checks.append(tok)
 
-    # 6. Hardware revision 90k shots exact error counts & independent power bound
+    # 6. Hardware revision 90k shots exact error counts, discordant vs DGR pairs & independent power bound
     hw = json.loads((RES_DIR / "hardware_revision_summary.json").read_text())
     for row in hw:
-        n_new = str(row["decoders"]["RL-MWPM (LocalQuad)"]["errors"])
+        rl_hw = row["decoders"]["RL-MWPM (LocalQuad)"]
+        n_new = str(rl_hw["errors"])
+        d_s = rl_hw["discordant_vs_static"]
+        d_d = rl_hw["discordant_vs_dgr"]
+        s_pair = f"$({d_s[0]}, {d_s[1]})$"
+        d_pair = f"$({d_d[0]}, {d_d[1]})$"
         assert f"${n_new}$" in tex, f"Missing hardware error count {n_new} for {row['tag']} d={row['distance']}"
-        checks.append(n_new)
+        assert s_pair in tex and d_pair in tex, f"Missing hardware discordant pairs ({s_pair}, {d_pair}) for {row['tag']} d={row['distance']}"
+        checks.extend([n_new, s_pair, d_pair])
     n_indep = hw[0]["decoders"]["RL-MWPM (LocalQuad)"]["power_analysis"]["n_indep_per_arm_4e4_vs_2e4"]
     assert f"{n_indep:,}".replace(",", "{,}") in tex, f"Missing independent power sample size {n_indep}"
 
@@ -185,7 +192,7 @@ def check_numbers_against_json(tex: str):
     if fwer_path.is_file():
         fw = json.loads(fwer_path.read_text())
         for key in ("FWER_alpha0.05_RL-MWPM", "FWER_alpha0.01_RL-MWPM", "FWER_alpha0.01_Prior-Only"):
-            cnt_tok = f"{fw['fwer_results'][key]['logical_errors']}/5\\mathrm{{M}}"
+            cnt_tok = f"${fw['fwer_results'][key]['logical_errors']}/5\\mathrm{{M}}$"
             assert cnt_tok in tex, f"Missing d=9 FWER ablation count {cnt_tok} for {key}"
             checks.append(cnt_tok)
 
