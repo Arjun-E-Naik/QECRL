@@ -28,7 +28,7 @@ Official implementation and strict-causal benchmark suite for **"Adaptive Space-
   - **$d=5$ (`N=30`):** `RL-MWPM` `0.00271` vs `Static-MWPM` `0.00381` (`p_Holm = 1.86e-6`), `Tuned DGR` `0.00256` (`p_Holm = 0.1163`), `Prior-Only (No RL)` `0.00270` (`p_Holm = 0.203`), `Oracle-MWPM` `0.00211`.
   - **$d=7$ (`N=30`):** `RL-MWPM` `0.00040` vs `Static-MWPM` `0.00059` (`p_Holm = 2.23e-4`), `Tuned DGR` `0.00034` (`p_Holm = 0.1163`), `Prior-Only (No RL)` `0.00040` (`p_Holm = 0.619`), `Oracle-MWPM` `0.00025`.
   - **$d=9$ (`N=20`, 5M shots/decoder):** `Static-MWPM` `916/5M` (`0.000183`), `Tuned DGR` `592/5M` (`0.000118`), `Prior-Only (No RL)` `942/5M` (`0.000188`), `RL-MWPM` `943/5M` (`0.000189`), `Oracle-MWPM` `421/5M` (`0.000084`), identifying the $|V|/W$ scaling boundary at fixed $W=250$ (`55.6%` / `54.9%` empirical nominal false-reset rate); per-window detector-wise FWER-inspired extreme-value scaling (`results/d9_fwer_threshold_ablation.json`) reduces nominal null false resets to `5.5%` ($\alpha_{\mathrm{win}}=0.05$) and `2.3%` ($\alpha_{\mathrm{win}}=0.01$) and lowers median LER to `0.000102` (`938/5M` RL-MWPM, `932/5M` Prior-Only, med `0.000100`) while mean LER stays at `0.000186–0.000189` at fixed $W=250$.
-- **Outer-Loop Scalability (`results/nnls_recovery_and_scalability.json` & `results/fair_timing_summary.json`):** Isolated active-window component microbenchmarks (Table 4): `0.63 ms` ($d=3$), `0.92 ms` ($d=5$), `2.72 ms` ($d=7$), `8.34 ms` ($d=9$, $p_{95} = 9.60\ \mathrm{ms}$), with $\le 0.20\ \mathrm{ms}$ bandit update and `0.0023 MiB` binary state (`4,299.95 MiB` global LinUCB at $d=9$). Full randomized-order controller means (Table 2, shared single-deconvolution pipeline): `RL-MWPM` `1.07 ms` ($d=3$), `1.59 ms` ($d=5$), `3.10 ms` ($d=7$), `9.59 ms` ($d=9$, $p_{95} = 10.91\ \mathrm{ms}$, exceeding a $10\ \mathrm{ms}$ reference window interval at $p_{95}$) vs `Prior-Only` (`0.72 / 1.07 / 2.15 / 7.40 ms`).
+- **Outer-Loop Scalability (`results/nnls_recovery_and_scalability.json` & `results/fair_timing_summary.json`):** Isolated active-window component microbenchmarks (Table 5): `0.63 ms` ($d=3$), `0.92 ms` ($d=5$), `2.72 ms` ($d=7$), `8.34 ms` ($d=9$, $p_{95} = 9.60\ \mathrm{ms}$), with $\le 0.20\ \mathrm{ms}$ bandit update and `0.0023 MiB` binary state (`4,299.95 MiB` global LinUCB at $d=9$). Full randomized-order controller means (Table 3, shared single-deconvolution pipeline): `RL-MWPM` `1.07 ms` ($d=3$), `1.59 ms` ($d=5$), `3.10 ms` ($d=7$), `9.59 ms` ($d=9$, $p_{95} = 10.91\ \mathrm{ms}$, exceeding a $10\ \mathrm{ms}$ reference window interval at $p_{95}$) vs `Prior-Only` (`0.72 / 1.07 / 2.15 / 7.40 ms`; latency-sensitive $d \le 7$ deployments can deploy `Prior-Only` standalone at equivalent LER).
 - **Controlled Option B `LocalQuad-Cov` (`results/option_b_localquad_cov_n30.json`):** `LocalQuad-Cov` shows no statistically significant difference vs `Prior-Only (No RL)` or 1st-order `LocalQuad` across Regime C crosstalk (`0.00020` vs `0.00021`, `p_Holm = 0.249`), uncalibrated inhomogeneous $p_0(q)$ (`0.00312` vs `0.00311`, `p_Holm = 0.249`), and combined mismatch (`0.00026` vs `0.00026`, `p_Holm = 0.787`).
 - **Ancilla-Readout Drift & Two-Sided Drift (`ancilla_drift_n15.json`, `two_sided_and_inhomogeneous_n20.json`):** Joint $\mathbf{D}_{\mathrm{ST}}$ lowers ancilla-drift LER from `0.00143` (`Spatial-Only`) to `0.00132` (`Prior-Only` and `RL-MWPM`, `p = 2.64e-4`), suppressing peak data-qubit leakage (`1.350 -> 0.469`); two-sided estimation reduces $\hat{p}_q$ RMSE (`0.00991 -> 0.00323`).
 - **IBM Heron 1D Repetition-Code Causal Replay (`results/hardware_revision_summary.json`):** Causal streaming stability (not 2D surface-code validation) across 90,000 shots within 95% Wilson intervals (`p in [0.062, 1.000]` vs `Static-MWPM`), reporting exact `(n_10, n_01)` discordant pairs for both `Static-MWPM` vs. `RL-MWPM` (`(0,0)` / `(1,1)` up to `(5,0)`, $N_{\mathrm{McNemar}} = 15,696\text{--}78,487$ across the five nonzero-bias runs; $N_{\mathrm{indep}} = 117,697$ per arm) and `DGR` vs. `RL-MWPM` (`(0,0)` up to `(0,9)`, `p_DGR = 0.004` on archived `ibm_fez` `d=5`).
@@ -42,19 +42,19 @@ pip install -r requirements.txt
 pip install --no-build-isolation --no-deps -e .
 python -m unittest discover -s tests -v
 
-# Table 1, Table 4, Fig. 5 (Support recovery, Conic RSV, kappa bounds, scalability, staleness)
+# Table 2, Table 5, Fig. 5 (Support recovery, Conic RSV, kappa bounds, scalability, staleness)
 python scripts/benchmark_nnls_recovery.py
 
-# Tables 2 & 5, Figs. 3, 4, 6, 7, 8 (Per-distance tuning, N=30 TLS + Holm, d=9 LER, ablations, ancilla, two-sided)
+# Tables 3 & 6, Figs. 3, 4, 6, 7, 8 (Per-distance tuning, N=30 TLS + Holm, d=9 LER, ablations, ancilla, two-sided)
 python scripts/run_revision_benchmarks.py --only 1,2,3,4,5,6,7
 
-# Table 3 (d=9 per-window detector-wise FWER-inspired threshold validation)
+# Table 4 (d=9 per-window detector-wise FWER-inspired threshold validation)
 python scripts/validate_d9_fwer_threshold.py
 
-# Table 6 (Controlled Option B: 1st-order LocalQuad vs 2nd-order LocalQuad-Cov vs Prior-Only)
+# Table 7 (Controlled Option B: 1st-order LocalQuad vs 2nd-order LocalQuad-Cov vs Prior-Only)
 python scripts/run_option_b_localquad_cov.py
 
-# Table 7 & Fig. 9 (90,000-shot IBM Heron causal replay + Stat & DGR paired McNemar power)
+# Table 8 & Fig. 9 (90,000-shot IBM Heron causal replay + Stat & DGR paired McNemar power)
 python scripts/replay_hardware_revision.py
 
 # Regenerate Figures 1-9, build synchronized manuscript & PDF, and run consistency verification

@@ -62,7 +62,7 @@ def check_iop_structure(tex: str):
     assert "O(d^6)" not in tex and "d^6" not in tex, "Deprecated O(d^6) complexity found in manuscript!"
     assert "0.0023\\ \\mathrm{MB}" not in tex and "\\mathrm{MB}" not in tex, "Deprecated decimal MB unit found instead of binary MiB!"
     assert "derive exact $O(|c_{uv}|)$ correlated-noise discrepancy bounds" not in tex, "Deprecated Prop 1 'exact discrepancy bounds' wording found!"
-    for req_repro in ["scipy.optimize.nnls", "0.20", r"\mathbf{A}_g^{(0)}", "10^{-6}", "small-ridge", "per-window detector-wise FWER-inspired"]:
+    for req_repro in ["scipy.optimize.nnls", "0.20", r"\mathbf{A}_g^{(0)}", "10^{-6}", "small-ridge", "per-window detector-wise FWER-inspired", "miao2026qadapt", "nayak2026iterative", "darmawan2024optimal", "tab:glossary"]:
         assert req_repro in tex, f"Missing reproducibility token in manuscript: {req_repro}"
     for bad in ["\x08", "\x0c", "\\n ", "\\t ext", "\\f rac", "\\r ef", "**", "*pure*", "`", "Existing v2", "prior v2", "v3 architecture"]:
         assert bad not in tex, f"Suspicious broken escape, stray Markdown, or outdated version token found: {repr(bad)}"
