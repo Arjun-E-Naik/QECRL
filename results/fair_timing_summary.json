@@ -10,70 +10,70 @@
       "7": 5000,
       "9": 10000
     },
-    "note": "Prior-Only uses step_window(), which runs compute_self_supervised_reward without precomputed_deconv; RL-MWPM passes precomputed_deconv."
+    "note": "Both Prior-Only (via cached _last_deconv in step_window()) and RL-MWPM reuse a single Elastic-Net deconvolution pass under identical randomized execution order."
   },
   "by_distance": {
     "3": {
       "Static-MWPM": {
-        "inner_round_mean_us": 0.24720773331743356,
-        "inner_round_median_us": 0.20086666675827777,
-        "inner_round_p95_us": 0.41232799989908614,
+        "inner_round_mean_us": 0.12599253335307975,
+        "inner_round_median_us": 0.09777999997216587,
+        "inner_round_p95_us": 0.2273300000282082,
         "outer_mean_ms": 0.0,
         "outer_median_ms": 0.0,
         "outer_p95_ms": 0.0
       },
       "recMWPM": {
-        "inner_round_mean_us": 8.845785065573484,
-        "inner_round_median_us": 7.296839995736567,
-        "inner_round_p95_us": 15.779672667388995,
+        "inner_round_mean_us": 3.197386400192045,
+        "inner_round_median_us": 2.5585266734803254,
+        "inner_round_p95_us": 5.974590673698306,
         "outer_mean_ms": 0.0,
         "outer_median_ms": 0.0,
         "outer_p95_ms": 0.0
       },
       "DGR (Tuned)": {
-        "inner_round_mean_us": 0.25946879999052425,
-        "inner_round_median_us": 0.22061333317348425,
-        "inner_round_p95_us": 0.43230799992064317,
-        "outer_mean_ms": 8.840794000134338,
-        "outer_median_ms": 8.6834000012459,
-        "outer_p95_ms": 9.960714999942866
+        "inner_round_mean_us": 0.14658426668029279,
+        "inner_round_median_us": 0.11357333326789862,
+        "inner_round_p95_us": 0.24582466663559896,
+        "outer_mean_ms": 2.709516000104486,
+        "outer_median_ms": 2.54040000072564,
+        "outer_p95_ms": 3.5008800001378386
       },
       "Spitz-Corr (Tuned)": {
-        "inner_round_mean_us": 0.3198554666887503,
-        "inner_round_median_us": 0.27483999995941605,
-        "inner_round_p95_us": 0.5206999999548619,
-        "outer_mean_ms": 3.397657999958028,
-        "outer_median_ms": 3.0932499994378304,
-        "outer_p95_ms": 4.046954999284934
+        "inner_round_mean_us": 0.16740559999016114,
+        "inner_round_median_us": 0.1395800000561091,
+        "inner_round_p95_us": 0.27203533342496183,
+        "outer_mean_ms": 0.9019139999873005,
+        "outer_median_ms": 0.8649000010336749,
+        "outer_p95_ms": 1.029519999428885
       },
       "EMA-Heuristic (Tuned)": {
-        "inner_round_mean_us": 0.24451040000227903,
-        "inner_round_median_us": 0.20782666664066105,
-        "inner_round_p95_us": 0.37194533341486624,
-        "outer_mean_ms": 1.3422679996438092,
-        "outer_median_ms": 1.2943499987159157,
-        "outer_p95_ms": 1.6802799986180617
+        "inner_round_mean_us": 0.13082320001558398,
+        "inner_round_median_us": 0.1019133332495888,
+        "inner_round_p95_us": 0.2385440002399263,
+        "outer_mean_ms": 0.43839999991178047,
+        "outer_median_ms": 0.40734999856795184,
+        "outer_p95_ms": 0.585159997899609
       },
       "Prior-Only (No RL)": {
-        "inner_round_mean_us": 0.24939066673202132,
-        "inner_round_median_us": 0.21564666652314676,
-        "inner_round_p95_us": 0.38634133350569744,
-        "outer_mean_ms": 2.161353999763378,
-        "outer_median_ms": 2.060650000203168,
-        "outer_p95_ms": 2.796334998856764
+        "inner_round_mean_us": 0.12650533330937228,
+        "inner_round_median_us": 0.10612666665110737,
+        "inner_round_p95_us": 0.20975333352301576,
+        "outer_mean_ms": 0.7201099998201244,
+        "outer_median_ms": 0.6215499979589367,
+        "outer_p95_ms": 0.9112799991271457
       },
       "RL-MWPM (LocalQuad)": {
-        "inner_round_mean_us": 0.24695493331334245,
-        "inner_round_median_us": 0.21278000009867054,
-        "inner_round_p95_us": 0.398879333321626,
-        "outer_mean_ms": 2.9382340000302065,
-        "outer_median_ms": 2.945950000139419,
-        "outer_p95_ms": 3.6176800007524426
+        "inner_round_mean_us": 0.1327775999670848,
+        "inner_round_median_us": 0.10454000027190583,
+        "inner_round_p95_us": 0.21077599982769848,
+        "outer_mean_ms": 1.0728360002394766,
+        "outer_median_ms": 1.0202499997831183,
+        "outer_p95_ms": 1.3768200011327278
       },
       "Oracle-MWPM": {
-        "inner_round_mean_us": 0.26158933332771994,
-        "inner_round_median_us": 0.21854666677730467,
-        "inner_round_p95_us": 0.42036999996829155,
+        "inner_round_mean_us": 0.12888799999685338,
+        "inner_round_median_us": 0.10724666693325466,
+        "inner_round_p95_us": 0.2195433334175807,
         "outer_mean_ms": 0.0,
         "outer_median_ms": 0.0,
         "outer_p95_ms": 0.0
@@ -81,65 +81,65 @@
     },
     "5": {
       "Static-MWPM": {
-        "inner_round_mean_us": 0.33241936000995337,
-        "inner_round_median_us": 0.29946800001198426,
-        "inner_round_p95_us": 0.4392028001020662,
+        "inner_round_mean_us": 0.16850288001005537,
+        "inner_round_median_us": 0.14067600000998937,
+        "inner_round_p95_us": 0.23504479991970584,
         "outer_mean_ms": 0.0,
         "outer_median_ms": 0.0,
         "outer_p95_ms": 0.0
       },
       "recMWPM": {
-        "inner_round_mean_us": 25.90967040124815,
-        "inner_round_median_us": 25.13432001142064,
-        "inner_round_p95_us": 38.26310401404043,
+        "inner_round_mean_us": 10.738527999201324,
+        "inner_round_median_us": 9.817959988140501,
+        "inner_round_p95_us": 16.995111992582675,
         "outer_mean_ms": 0.0,
         "outer_median_ms": 0.0,
         "outer_p95_ms": 0.0
       },
       "DGR (Tuned)": {
-        "inner_round_mean_us": 0.37159935997915455,
-        "inner_round_median_us": 0.33585600001970306,
-        "inner_round_p95_us": 0.4957859999267384,
-        "outer_mean_ms": 11.325655999899027,
-        "outer_median_ms": 11.15494999976363,
-        "outer_p95_ms": 12.437729999874136
+        "inner_round_mean_us": 0.19054064002120868,
+        "inner_round_median_us": 0.18614000000525266,
+        "inner_round_p95_us": 0.2639231999346521,
+        "outer_mean_ms": 3.6618940002517775,
+        "outer_median_ms": 3.6090499997953884,
+        "outer_p95_ms": 4.743239999152137
       },
       "Spitz-Corr (Tuned)": {
-        "inner_round_mean_us": 0.49962543999427,
-        "inner_round_median_us": 0.5191359999298584,
-        "inner_round_p95_us": 0.6256451998779085,
-        "outer_mean_ms": 9.646323999913875,
-        "outer_median_ms": 9.424500000022817,
-        "outer_p95_ms": 11.638874998971003
+        "inner_round_mean_us": 0.2664532799739391,
+        "inner_round_median_us": 0.2710599999409169,
+        "inner_round_p95_us": 0.33762480002769735,
+        "outer_mean_ms": 2.6950540000689216,
+        "outer_median_ms": 2.5285500014433637,
+        "outer_p95_ms": 3.7001600014264104
       },
       "EMA-Heuristic (Tuned)": {
-        "inner_round_mean_us": 0.38568879999220373,
-        "inner_round_median_us": 0.35807199994451366,
-        "inner_round_p95_us": 0.4917760001844726,
-        "outer_mean_ms": 3.7824079998972593,
-        "outer_median_ms": 3.709699998580618,
-        "outer_p95_ms": 4.1916450012649875
+        "inner_round_mean_us": 0.19915840001194737,
+        "inner_round_median_us": 0.17619200007175095,
+        "inner_round_p95_us": 0.2670348000247031,
+        "outer_mean_ms": 1.151666000005207,
+        "outer_median_ms": 1.1405500008550007,
+        "outer_p95_ms": 1.2879350026196335
       },
       "Prior-Only (No RL)": {
-        "inner_round_mean_us": 0.3786878399841953,
-        "inner_round_median_us": 0.3876799999852665,
-        "inner_round_p95_us": 0.5098923999612452,
-        "outer_mean_ms": 3.678658000062569,
-        "outer_median_ms": 3.5344500010978663,
-        "outer_p95_ms": 4.296779999276622
+        "inner_round_mean_us": 0.1844992000143975,
+        "inner_round_median_us": 0.15739200011012144,
+        "inner_round_p95_us": 0.2572111999761546,
+        "outer_mean_ms": 1.065466000509332,
+        "outer_median_ms": 1.0270000002492452,
+        "outer_p95_ms": 1.2502700010372791
       },
       "RL-MWPM (LocalQuad)": {
-        "inner_round_mean_us": 0.36713312002248133,
-        "inner_round_median_us": 0.32373200010624714,
-        "inner_round_p95_us": 0.4959083999419817,
-        "outer_mean_ms": 4.492419999733102,
-        "outer_median_ms": 4.450049998922623,
-        "outer_p95_ms": 5.069349999212136
+        "inner_round_mean_us": 0.18798656002618372,
+        "inner_round_median_us": 0.1816760000656359,
+        "inner_round_p95_us": 0.25680679992365185,
+        "outer_mean_ms": 1.593406000174582,
+        "outer_median_ms": 1.5765500011184486,
+        "outer_p95_ms": 1.8727550002950009
       },
       "Oracle-MWPM": {
-        "inner_round_mean_us": 0.3600025599997025,
-        "inner_round_median_us": 0.3536039999744389,
-        "inner_round_p95_us": 0.45673160010483116,
+        "inner_round_mean_us": 0.19072879997547715,
+        "inner_round_median_us": 0.20518799996352755,
+        "inner_round_p95_us": 0.2887043998489389,
         "outer_mean_ms": 0.0,
         "outer_median_ms": 0.0,
         "outer_p95_ms": 0.0
@@ -147,65 +147,65 @@
     },
     "7": {
       "Static-MWPM": {
-        "inner_round_mean_us": 0.4275254857036218,
-        "inner_round_median_us": 0.3591942856603834,
-        "inner_round_p95_us": 0.6292875714331913,
+        "inner_round_mean_us": 0.20955497143066687,
+        "inner_round_median_us": 0.16348142858727702,
+        "inner_round_p95_us": 0.3276728571134819,
         "outer_mean_ms": 0.0,
         "outer_median_ms": 0.0,
         "outer_p95_ms": 0.0
       },
       "recMWPM": {
-        "inner_round_mean_us": 54.855134859431665,
-        "inner_round_median_us": 44.595885700670934,
-        "inner_round_p95_us": 86.52503427552541,
+        "inner_round_mean_us": 23.021584000130783,
+        "inner_round_median_us": 18.896971426979043,
+        "inner_round_p95_us": 36.574668607499916,
         "outer_mean_ms": 0.0,
         "outer_median_ms": 0.0,
         "outer_p95_ms": 0.0
       },
       "DGR (Tuned)": {
-        "inner_round_mean_us": 0.47979988571855114,
-        "inner_round_median_us": 0.3896671427875325,
-        "inner_round_p95_us": 0.7189837142141187,
-        "outer_mean_ms": 15.378640000344603,
-        "outer_median_ms": 14.814000000114902,
-        "outer_p95_ms": 18.69887000084418
+        "inner_round_mean_us": 0.22773028571308324,
+        "inner_round_median_us": 0.18844142863859556,
+        "inner_round_p95_us": 0.35327000001936015,
+        "outer_mean_ms": 4.863493999873754,
+        "outer_median_ms": 4.560749999654945,
+        "outer_p95_ms": 5.98229500101297
       },
       "Spitz-Corr (Tuned)": {
-        "inner_round_mean_us": 0.6095681714193363,
-        "inner_round_median_us": 0.5326800000018141,
-        "inner_round_p95_us": 0.9159718571754636,
-        "outer_mean_ms": 19.46501199992781,
-        "outer_median_ms": 19.150600001012208,
-        "outer_p95_ms": 21.50791500134801
+        "inner_round_mean_us": 0.3012207999979312,
+        "inner_round_median_us": 0.2580128571675492,
+        "inner_round_p95_us": 0.43560085715788366,
+        "outer_mean_ms": 5.343546000294737,
+        "outer_median_ms": 5.1394499987509334,
+        "outer_p95_ms": 6.567194999661297
       },
       "EMA-Heuristic (Tuned)": {
-        "inner_round_mean_us": 0.4830823428596237,
-        "inner_round_median_us": 0.3956828571452726,
-        "inner_round_p95_us": 0.7480068571281402,
-        "outer_mean_ms": 7.6846039998781634,
-        "outer_median_ms": 7.69754999964789,
-        "outer_p95_ms": 8.28778999948554
+        "inner_round_mean_us": 0.2358815428555577,
+        "inner_round_median_us": 0.18900714281439182,
+        "inner_round_p95_us": 0.3803174285608941,
+        "outer_mean_ms": 2.2797259998333175,
+        "outer_median_ms": 2.2365499989973614,
+        "outer_p95_ms": 2.4278799997773604
       },
       "Prior-Only (No RL)": {
-        "inner_round_mean_us": 0.4697275428562924,
-        "inner_round_median_us": 0.3913585714014646,
-        "inner_round_p95_us": 0.708957857152979,
-        "outer_mean_ms": 8.068098000221653,
-        "outer_median_ms": 8.067250000749482,
-        "outer_p95_ms": 9.990095001012378
+        "inner_round_mean_us": 0.2283257714339665,
+        "inner_round_median_us": 0.1853657142679107,
+        "inner_round_p95_us": 0.35265614287969316,
+        "outer_mean_ms": 2.147925999961444,
+        "outer_median_ms": 2.0969499983038986,
+        "outer_p95_ms": 2.644234998842876
       },
       "RL-MWPM (LocalQuad)": {
-        "inner_round_mean_us": 0.469828971424639,
-        "inner_round_median_us": 0.3881414285258091,
-        "inner_round_p95_us": 0.7107852856799061,
-        "outer_mean_ms": 8.638105999780237,
-        "outer_median_ms": 8.613450001575984,
-        "outer_p95_ms": 10.482474998570979
+        "inner_round_mean_us": 0.2282181142779466,
+        "inner_round_median_us": 0.18372142850629253,
+        "inner_round_p95_us": 0.35953557143199877,
+        "outer_mean_ms": 3.0951780003670137,
+        "outer_median_ms": 3.0157000001054257,
+        "outer_p95_ms": 3.7589500008834875
       },
       "Oracle-MWPM": {
-        "inner_round_mean_us": 0.451045942856581,
-        "inner_round_median_us": 0.38945428573892316,
-        "inner_round_p95_us": 0.6364077142487593,
+        "inner_round_mean_us": 0.2189770857138293,
+        "inner_round_median_us": 0.1803157142733523,
+        "inner_round_p95_us": 0.33998285711277276,
         "outer_mean_ms": 0.0,
         "outer_median_ms": 0.0,
         "outer_p95_ms": 0.0
@@ -213,57 +213,57 @@
     },
     "9": {
       "Static-MWPM": {
-        "inner_round_mean_us": 0.7390884888890367,
-        "inner_round_median_us": 0.755757777773801,
-        "inner_round_p95_us": 0.8437750000262491,
+        "inner_round_mean_us": 0.3613480888889171,
+        "inner_round_median_us": 0.3787422222255069,
+        "inner_round_p95_us": 0.4241928888768598,
         "outer_mean_ms": 0.0,
         "outer_median_ms": 0.0,
         "outer_p95_ms": 0.0
       },
       "DGR (Tuned)": {
-        "inner_round_mean_us": 0.773812799998268,
-        "inner_round_median_us": 0.8140555555453628,
-        "inner_round_p95_us": 0.9009365555478629,
-        "outer_mean_ms": 22.8835540003638,
-        "outer_median_ms": 22.85045000098762,
-        "outer_p95_ms": 26.042564999806924
+        "inner_round_mean_us": 0.3806228666677878,
+        "inner_round_median_us": 0.3925883333067759,
+        "inner_round_p95_us": 0.4515978889099238,
+        "outer_mean_ms": 7.79624800044985,
+        "outer_median_ms": 7.7217500002007,
+        "outer_p95_ms": 9.359154999037854
       },
       "Spitz-Corr (Tuned)": {
-        "inner_round_mean_us": 0.9453853111133667,
-        "inner_round_median_us": 0.9835172222261059,
-        "inner_round_p95_us": 1.089384277786141,
-        "outer_mean_ms": 33.22464199984097,
-        "outer_median_ms": 32.29530000135128,
-        "outer_p95_ms": 37.52138500003637
+        "inner_round_mean_us": 0.48346462221929365,
+        "inner_round_median_us": 0.499018333317104,
+        "inner_round_p95_us": 0.5605282777691577,
+        "outer_mean_ms": 9.018406000250252,
+        "outer_median_ms": 8.71710000137682,
+        "outer_p95_ms": 10.491810000530677
       },
       "EMA-Heuristic (Tuned)": {
-        "inner_round_mean_us": 0.8252055777807579,
-        "inner_round_median_us": 0.8809088888988805,
-        "inner_round_p95_us": 0.97014594446187,
-        "outer_mean_ms": 13.496287999732886,
-        "outer_median_ms": 13.00104999972973,
-        "outer_p95_ms": 16.649450002842055
+        "inner_round_mean_us": 0.41389977777402637,
+        "inner_round_median_us": 0.43391833332862007,
+        "inner_round_p95_us": 0.4953596666584619,
+        "outer_mean_ms": 4.052234000046155,
+        "outer_median_ms": 3.842300000542309,
+        "outer_p95_ms": 5.229190000682136
       },
       "Prior-Only (No RL)": {
-        "inner_round_mean_us": 0.804858155549381,
-        "inner_round_median_us": 0.8182222222280365,
-        "inner_round_p95_us": 0.9373521111168277,
-        "outer_mean_ms": 27.04778199979046,
-        "outer_median_ms": 27.365899999495014,
-        "outer_p95_ms": 30.79136500000459
+        "inner_round_mean_us": 0.40351940000093434,
+        "inner_round_median_us": 0.4226588888842444,
+        "inner_round_p95_us": 0.4863473889054148,
+        "outer_mean_ms": 7.402189999920665,
+        "outer_median_ms": 7.327949999307748,
+        "outer_p95_ms": 8.863349999955972
       },
       "RL-MWPM (LocalQuad)": {
-        "inner_round_mean_us": 0.8040292000005138,
-        "inner_round_median_us": 0.8464083333213542,
-        "inner_round_p95_us": 0.9333780555587308,
-        "outer_mean_ms": 22.69605600005889,
-        "outer_median_ms": 22.192500000528526,
-        "outer_p95_ms": 27.92897000090305
+        "inner_round_mean_us": 0.4020723777777878,
+        "inner_round_median_us": 0.41784944444063715,
+        "inner_round_p95_us": 0.47853872220609145,
+        "outer_mean_ms": 9.58915800023533,
+        "outer_median_ms": 9.471949997532647,
+        "outer_p95_ms": 10.905849998744088
       },
       "Oracle-MWPM": {
-        "inner_round_mean_us": 0.7553528666628861,
-        "inner_round_median_us": 0.7886333333469036,
-        "inner_round_p95_us": 0.8895003888857091,
+        "inner_round_mean_us": 0.37263466666708056,
+        "inner_round_median_us": 0.3798116666884097,
+        "inner_round_p95_us": 0.4444565555544007,
         "outer_mean_ms": 0.0,
         "outer_median_ms": 0.0,
         "outer_p95_ms": 0.0

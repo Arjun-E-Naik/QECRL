@@ -783,6 +783,7 @@ class DynamicDEMUpdater:
                 p_hat, alpha_est, _ = self.deconvolve_defect_probabilities(
                     detector_firing_rates, advance_filter=advance_filter, window_size=win_sz
                 )
+            self._last_deconv = (p_hat, alpha_est)
             alpha_signed = getattr(self, "_last_alpha_signed", alpha_est)
 
             active_gate = self._active_gate_mask(alpha_signed, alpha_est)
@@ -906,10 +907,13 @@ class DynamicDEMUpdater:
             self.current_matcher = self.nominal_matcher
             return self.nominal_matcher, 0.0, "hold"
 
+        self._last_deconv = None
         candidate_matcher = self.update_graph(
             action, detector_firing_rates=rates, advance_filter=True, syndromes=syndromes
         )
-        reward = self.compute_self_supervised_reward(rates, action)
+        reward = self.compute_self_supervised_reward(
+            rates, action, precomputed_deconv=self._last_deconv
+        )
 
         # Operational Safeguard 2: Rollback Watchdog
         if reward < self.rollback_reward_floor:

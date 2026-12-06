@@ -59,6 +59,7 @@ def check_iop_structure(tex: str):
     for token in required:
         assert token in tex, f"Missing mandatory IOP command: {token}"
     assert "Temburne" not in tex, "Misspelled co-author name 'Temburne' found in manuscript!"
+    assert "O(d^6)" not in tex and "d^6" not in tex, "Deprecated O(d^6) complexity found in manuscript!"
     for bad in ["\x08", "\x0c", "\\n ", "\\t ext", "\\f rac", "\\r ef", "**", "*pure*", "`", "Existing v2", "prior v2", "v3 architecture"]:
         assert bad not in tex, f"Suspicious broken escape, stray Markdown, or outdated version token found: {repr(bad)}"
     print("[OK] Mandatory IOP QST structure commands present; zero broken escapes or old-version labels.")
@@ -162,7 +163,28 @@ def check_numbers_against_json(tex: str):
     n_indep = hw[0]["decoders"]["RL-MWPM (LocalQuad)"]["power_analysis"]["n_indep_per_arm_4e4_vs_2e4"]
     assert f"{n_indep:,}".replace(",", "{,}") in tex, f"Missing independent power sample size {n_indep}"
 
-    print(f"[OK] Verified {len(checks)} exact JSON-derived numbers present in manuscript.")
+    # 7. Exact randomized fair timings (Table 2 & master JSONs)
+    for r in mb:
+        if r["distance"] in (3, 5, 7) and r["model"] == "RL-MWPM (LocalQuad)":
+            in_tok = f"{r['inner_round_us']:.3f}"
+            out_tok = f"{r['outer_python_ms']:.2f}"
+            assert in_tok in tex and out_tok in tex, f"Missing RL-MWPM timing {in_tok}/{out_tok} for d={r['distance']}"
+            checks.extend([in_tok, out_tok])
+    for row in d9:
+        if row["model"] in ("Prior-Only (No RL)", "RL-MWPM (LocalQuad)"):
+            in_tok = f"{row['inner_round_us']:.3f}"
+            out_tok = f"{row['outer_python_ms']:.2f}"
+            assert in_tok in tex and out_tok in tex, f"Missing d=9 timing {in_tok}/{out_tok} for {row['model']}"
+            checks.extend([in_tok, out_tok])
+
+    # 8. GitHub README.md synchronization check
+    readme_text = (ROOT / "README.md").read_text(encoding="utf-8")
+    stale_tokens = ["945/5M", "10.79 ms", "14.64 ms", "0.567", "2.83e-5", "2.07e-4", "1.89e-6", "0.944", "3.11e-4", "0.00133", "2.88x", "3.07x", "O(d^6)"]
+    found_stale = [tok for tok in stale_tokens if tok in readme_text]
+    assert not found_stale, f"Stale metrics found in README.md: {found_stale}"
+    for req_tok in ["943/5M", "8.34 ms", "9.59 ms", "2.96e-5", "2.23e-4", "0.402", "O(d^8)"]:
+        assert req_tok in readme_text, f"README.md missing synchronized metric: {req_tok}"
+    print(f"[OK] Verified {len(checks)} exact JSON-derived numbers present in manuscript and README.md synced.")
 
 
 def main():
